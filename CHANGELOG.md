@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.6
+
+### Patch Changes
+
+- 0cacc29: Release workflow only: allow up to ten minutes for npm to serve provenance attestations before verifying a release. No runtime change.
+
 ## 0.2.5
 
 ### Patch Changes
