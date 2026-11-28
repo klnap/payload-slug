@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.9
+
+### Patch Changes
+
+- 900c9c8: Release workflow only: accept npm 12 single-value output when waiting for the published version. No runtime change.
+
 ## 0.2.8
 
 ### Patch Changes
