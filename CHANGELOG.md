@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.7
+
+### Patch Changes
+
+- b3c39fa: Release workflow and CI only: install the Bun version from packageManager instead of the latest Bun. No runtime change.
+
 ## 0.2.6
 
 ### Patch Changes
