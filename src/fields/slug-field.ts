@@ -77,12 +77,30 @@ export const slugField = ({
     custom: slugCustom,
     hooks: {
       beforeChange: [
-        async ({ value, data, originalDoc, siblingData, previousSiblingDoc, operation, req }) => {
+        async ({
+          value,
+          data,
+          originalDoc,
+          siblingData,
+          previousSiblingDoc,
+          previousValue,
+          path,
+          draft,
+          operation,
+          req,
+        }) => {
           const operationData = (data ?? {}) as Record<string, unknown>;
           const original = originalDoc as Record<string, unknown> | null | undefined;
           const hasValue = typeof value === "string" && value.trim() !== "";
+          const priorValue =
+            previousValue !== undefined
+              ? previousValue
+              : Array.isArray(path) && path.length > 1
+                ? undefined
+                : original?.slug;
+          const fieldPath = Array.isArray(path) ? path.join(".") : "slug";
           const originalSlug =
-            typeof original?.slug === "string" && original.slug.trim() ? original.slug : undefined;
+            typeof priorValue === "string" && priorValue.trim() ? priorValue : undefined;
 
           const slugMode = modeToggle
             ? resolveSlugMode({
@@ -113,7 +131,7 @@ export const slugField = ({
 
             // Never store the raw input: it may contain characters the slug rules reject.
             throw new ValidationError({
-              errors: [{ message: SLUG_EMPTY_MESSAGE, path: "slug" }],
+              errors: [{ message: SLUG_EMPTY_MESSAGE, path: fieldPath }],
             });
           }
 
@@ -132,11 +150,28 @@ export const slugField = ({
 
           // Draft autosave on create often runs before `source` has a value — use a unique
           // placeholder so `unique` + `required` do not fail; real slug is generated once title exists.
-          if (operation === "create") {
-            return hasValue ? value : buildDraftPlaceholderSlug(operationData, req, localized);
+          if (hasValue && value !== previousValue) {
+            const normalized = await produceSlugValue(
+              slugify,
+              (value as string).replace(/\s+/g, "-"),
+              operationData,
+              req,
+              localized,
+            );
+            if (normalized?.trim()) return normalized;
+            throw new ValidationError({
+              errors: [{ message: SLUG_EMPTY_MESSAGE, path: fieldPath }],
+            });
           }
 
-          return hasValue ? value : (originalSlug ?? value);
+          if (operation === "create") {
+            if (draft) return buildDraftPlaceholderSlug(operationData, req, localized);
+            throw new ValidationError({
+              errors: [{ message: SLUG_EMPTY_MESSAGE, path: fieldPath }],
+            });
+          }
+
+          return originalSlug ?? value;
         },
       ],
     },

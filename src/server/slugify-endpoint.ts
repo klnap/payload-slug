@@ -1,4 +1,5 @@
 import {
+  addLocalesToRequestFromData,
   type Endpoint,
   executeAccess,
   Forbidden,
@@ -9,13 +10,13 @@ import {
   UnauthorizedError,
 } from "payload";
 
-import { generateSlugFromValue } from "../fields/generate-slug.js";
-
 export type SlugifyServerFunctionArgs = {
   collection: string;
   fieldPath: string;
   valueToSlugify: unknown;
   data: Record<string, unknown>;
+  locale?: string;
+  "fallback-locale"?: string | null;
 };
 
 type HandlerArgs = SlugifyServerFunctionArgs & {
@@ -40,6 +41,19 @@ export const handleSlugifyServerFunction = async (
 
   const { collection, fieldPath, valueToSlugify, data } = args;
 
+  if (
+    typeof collection !== "string" ||
+    collection.length > 128 ||
+    typeof fieldPath !== "string" ||
+    fieldPath.length > 256 ||
+    !data ||
+    typeof data !== "object" ||
+    Array.isArray(data) ||
+    (typeof valueToSlugify === "string" && valueToSlugify.length > 10_000)
+  ) {
+    throw new Error("Invalid slugify request");
+  }
+
   const collectionConfig = req.payload.collections[collection]?.config;
   if (!collectionConfig) {
     throw new Error(`Unknown collection: ${collection}`);
@@ -56,16 +70,32 @@ export const handleSlugifyServerFunction = async (
   });
 
   if (!resolved?.field) {
-    throw new Error(`Unknown slug field: ${collection}.${fieldPath}`);
+    throw new Error("Invalid slug field");
   }
 
   const customSlugify = resolved.field.custom?.slugify;
-  if (typeof customSlugify === "function") {
-    return await customSlugify({ valueToSlugify, data, req: req as never });
+  if (
+    resolved.field.name !== "slug" ||
+    resolved.field.type !== "text" ||
+    typeof customSlugify !== "function"
+  ) {
+    throw new Error("Field does not support custom slugification");
   }
-
-  const slugLocalized = resolved.field.localized === true;
-  return generateSlugFromValue(valueToSlugify, { localized: slugLocalized, locale: req.locale });
+  const fieldReadAccess = resolved.field.access?.read;
+  const siblingData = fieldPath
+    .split(".")
+    .slice(0, -1)
+    .reduce<unknown>((current, key) => {
+      if (!current || typeof current !== "object" || Array.isArray(current)) return undefined;
+      return (current as Record<string, unknown>)[key];
+    }, data);
+  if (
+    typeof fieldReadAccess === "function" &&
+    !(await fieldReadAccess({ data, siblingData, req: req as never } as never))
+  ) {
+    throw new Forbidden();
+  }
+  return await customSlugify({ valueToSlugify, data, req: req as never });
 };
 
 export const SLUGIFY_ENDPOINT_PATH = "/payload-slug/slugify" as const;
@@ -76,13 +106,24 @@ export const slugifyEndpoint: Endpoint = {
   method: "post",
   handler: async (req) => {
     try {
-      const args = (await req.json?.()) as SlugifyServerFunctionArgs;
+      const rawBody = await req.text?.();
+      if (typeof rawBody !== "string") throw new Error("Invalid slugify request");
+      if (new TextEncoder().encode(rawBody).byteLength > 64_000) {
+        throw new Error("Invalid slugify request");
+      }
+      const body: unknown = JSON.parse(rawBody);
+      if (!body || typeof body !== "object" || Array.isArray(body)) {
+        throw new Error("Invalid slugify request");
+      }
+      req.data = body as Record<string, unknown>;
+      await addLocalesToRequestFromData(req);
+      const args = body as SlugifyServerFunctionArgs;
       const slug = await handleSlugifyServerFunction(req.payload.config, args, req);
       return Response.json({ slug });
     } catch (error) {
       const status = error instanceof UnauthorizedError || error instanceof Forbidden ? 403 : 400;
       return Response.json(
-        { error: error instanceof Error ? error.message : "Bad request" },
+        { error: status === 403 ? "Forbidden" : "Invalid slugify request" },
         { status },
       );
     }

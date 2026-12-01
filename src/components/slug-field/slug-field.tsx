@@ -49,6 +49,7 @@ const ModeToggleSlugField = ({
 
   const lastManualSlugRef = useRef<string | null>(null);
   const liveSyncGenerationRef = useRef(0);
+  const activeRequestRef = useRef<AbortController | null>(null);
 
   const watchedSourceValue = useFormFields(([fields]) =>
     readFormFieldValue(fields as Record<string, { value?: unknown }>, source),
@@ -82,7 +83,10 @@ const ModeToggleSlugField = ({
 
   const applyGeneratedSlug = useCallback(
     async (generationId: number) => {
-      const next = await generateFromSource();
+      activeRequestRef.current?.abort();
+      const controller = new AbortController();
+      activeRequestRef.current = controller;
+      const result = await generateFromSource(controller.signal);
       if (generationId !== liveSyncGenerationRef.current) {
         return;
       }
@@ -92,7 +96,9 @@ const ModeToggleSlugField = ({
         return;
       }
 
-      const resolved = typeof next === "string" ? next : "";
+      if (result.status !== "success") return;
+
+      const resolved = result.slug;
       const currentSlug = getDataByPath(slugPath);
       const currentSlugString = typeof currentSlug === "string" ? currentSlug : "";
 
@@ -106,11 +112,11 @@ const ModeToggleSlugField = ({
   useEffect(() => {
     // Reading the subscribed value makes source changes trigger live slug generation.
     void watchedSourceValue;
+    const generationId = ++liveSyncGenerationRef.current;
+    activeRequestRef.current?.abort();
     if (!isAuto || formDisabled) {
       return;
     }
-
-    const generationId = ++liveSyncGenerationRef.current;
 
     const timeout = window.setTimeout(() => {
       void applyGeneratedSlug(generationId);
@@ -121,6 +127,7 @@ const ModeToggleSlugField = ({
       if (generationId === liveSyncGenerationRef.current) {
         liveSyncGenerationRef.current += 1;
       }
+      activeRequestRef.current?.abort();
     };
   }, [applyGeneratedSlug, formDisabled, isAuto, watchedSourceValue]);
 
@@ -129,6 +136,7 @@ const ModeToggleSlugField = ({
 
     if (slugMode === "auto") {
       liveSyncGenerationRef.current += 1;
+      activeRequestRef.current?.abort();
       setSlugMode("manual");
       const restored = lastManualSlugRef.current;
       // Prior manual edit (or loaded manual doc): restore. Otherwise keep current auto slug.
@@ -152,7 +160,15 @@ const ModeToggleSlugField = ({
         formDisabled || isAuto ? undefined : (
           <GenerateButton
             onGenerate={async () => {
-              const next = (await generateFromSource()) ?? "";
+              const generationId = ++liveSyncGenerationRef.current;
+              activeRequestRef.current?.abort();
+              const controller = new AbortController();
+              activeRequestRef.current = controller;
+              const result = await generateFromSource(controller.signal);
+              if (generationId !== liveSyncGenerationRef.current || result.status !== "success")
+                return;
+              if (getDataByPath(slugModePath) !== "manual") return;
+              const next = result.slug;
               setSlug(next);
               hasInitializedManualRef.current = true;
               lastManualSlugRef.current = next;
@@ -186,6 +202,8 @@ const ModeToggleSlugField = ({
       localized={field.localized}
       onChange={(event: ChangeEvent<HTMLInputElement>) => {
         if (inputReadOnly) return;
+        liveSyncGenerationRef.current += 1;
+        activeRequestRef.current?.abort();
         const next = event.target.value;
         setSlug(next);
         if (slugMode === "manual") {

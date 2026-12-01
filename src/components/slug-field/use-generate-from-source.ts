@@ -14,6 +14,11 @@ type Args = {
   schemaPath?: string;
 };
 
+export type GenerationResult =
+  | { status: "success"; slug: string }
+  | { status: "empty" }
+  | { status: "error" };
+
 /** Returns a function that slugifies the current `source` value in the admin form. */
 export const useGenerateFromSource = ({
   source,
@@ -30,45 +35,58 @@ export const useGenerateFromSource = ({
   } = useConfig();
   const isSlugLocalized = slugLocalized === true || fieldLocalized === true;
 
-  return useCallback(async (): Promise<string | undefined> => {
-    const valueToSlugify = getDataByPath(source);
+  return useCallback(
+    async (signal?: AbortSignal): Promise<GenerationResult> => {
+      try {
+        const valueToSlugify = getDataByPath(source);
 
-    if (usesCustomSlugify) {
-      if (!collectionSlug || !schemaPath) {
-        return undefined;
+        if (usesCustomSlugify) {
+          if (!collectionSlug || !schemaPath) {
+            return { status: "empty" };
+          }
+
+          const response = await fetch(`${serverURL ?? ""}${routes.api}${SLUGIFY_ENDPOINT_PATH}`, {
+            method: "POST",
+            credentials: "include",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              collection: collectionSlug,
+              fieldPath: schemaPath,
+              valueToSlugify,
+              data: getData(),
+              locale: localeCode,
+              "fallback-locale": null,
+            }),
+            signal,
+          });
+          if (!response.ok) return { status: "error" };
+          const { slug: result } = (await response.json()) as { slug?: unknown };
+
+          return typeof result === "string" && result
+            ? { status: "success", slug: result }
+            : { status: "empty" };
+        }
+
+        const slug = generateSlugFromValue(valueToSlugify, {
+          localized: isSlugLocalized,
+          locale: localeCode,
+        });
+        return slug ? { status: "success", slug } : { status: "empty" };
+      } catch {
+        return signal?.aborted ? { status: "empty" } : { status: "error" };
       }
-
-      const response = await fetch(`${serverURL ?? ""}${routes.api}${SLUGIFY_ENDPOINT_PATH}`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          collection: collectionSlug,
-          fieldPath: schemaPath,
-          valueToSlugify,
-          data: getData(),
-        }),
-      });
-      if (!response.ok) return undefined;
-      const { slug: result } = (await response.json()) as { slug?: unknown };
-
-      return typeof result === "string" ? result : undefined;
-    }
-
-    return generateSlugFromValue(valueToSlugify, {
-      localized: isSlugLocalized,
-      locale: localeCode,
-    });
-  }, [
-    source,
-    collectionSlug,
-    getData,
-    getDataByPath,
-    isSlugLocalized,
-    localeCode,
-    schemaPath,
-    routes.api,
-    serverURL,
-    usesCustomSlugify,
-  ]);
+    },
+    [
+      source,
+      collectionSlug,
+      getData,
+      getDataByPath,
+      isSlugLocalized,
+      localeCode,
+      schemaPath,
+      routes.api,
+      serverURL,
+      usesCustomSlugify,
+    ],
+  );
 };

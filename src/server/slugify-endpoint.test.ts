@@ -6,10 +6,20 @@ import { handleSlugifyServerFunction } from "./slugify-endpoint.js";
 
 const config = {} as SanitizedConfig;
 
-const buildCollection = (read: () => boolean) =>
+const buildCollection = (read: () => boolean, fieldRead?: () => boolean) =>
   ({
     slug: "posts",
-    fields: [{ name: "title", type: "text" }],
+    fields: [
+      {
+        name: "slug",
+        type: "text",
+        access: fieldRead ? { read: fieldRead } : undefined,
+        custom: {
+          slugify: ({ valueToSlugify }: { valueToSlugify: unknown }) =>
+            `custom-${String(valueToSlugify).toLowerCase().replaceAll(" ", "-")}`,
+        },
+      },
+    ],
     access: { read: () => read() },
   }) as unknown as SanitizedCollectionConfig;
 
@@ -24,7 +34,7 @@ const buildReq = (collectionConfig: SanitizedCollectionConfig) => ({
 
 const args = {
   collection: "posts",
-  fieldPath: "title",
+  fieldPath: "slug",
   valueToSlugify: "Hello World",
   data: {},
 };
@@ -42,6 +52,32 @@ describe("handleSlugifyServerFunction collection access", () => {
   it("returns the slug when the caller can read the collection", async () => {
     const req = buildReq(buildCollection(() => true));
 
-    await expect(handleSlugifyServerFunction(config, args, req)).resolves.toBe("hello-world");
+    await expect(handleSlugifyServerFunction(config, args, req)).resolves.toBe(
+      "custom-hello-world",
+    );
+  });
+
+  it("rejects oversized values", async () => {
+    const req = buildReq(buildCollection(() => true));
+    await expect(
+      handleSlugifyServerFunction(config, { ...args, valueToSlugify: "x".repeat(10_001) }, req),
+    ).rejects.toThrow("Invalid slugify request");
+  });
+
+  it("rejects field paths that do not target a configured custom slugifier", async () => {
+    const req = buildReq(buildCollection(() => true));
+    await expect(
+      handleSlugifyServerFunction(config, { ...args, fieldPath: "title" }, req),
+    ).rejects.toThrow("Invalid slug field");
+  });
+
+  it("enforces conditional field read access", async () => {
+    const req = buildReq(
+      buildCollection(
+        () => true,
+        () => false,
+      ),
+    );
+    await expect(handleSlugifyServerFunction(config, args, req)).rejects.toBeInstanceOf(Forbidden);
   });
 });

@@ -9,6 +9,9 @@ type BeforeChangeHook = (args: {
   originalDoc?: Record<string, unknown>;
   siblingData?: Record<string, unknown>;
   previousSiblingDoc?: Record<string, unknown>;
+  previousValue?: unknown;
+  path?: (string | number)[];
+  draft?: boolean;
   operation: "create" | "update";
   req: Record<string, unknown>;
 }) => Promise<unknown>;
@@ -79,11 +82,12 @@ describe("slug.beforeChange", () => {
     expect(result).toBe("hello-world");
   });
 
-  it("uses a draft placeholder on create when auto slug cannot be generated yet", async () => {
+  it("uses a draft placeholder on draft create when auto slug cannot be generated yet", async () => {
     const beforeChange = getSlugBeforeChange({ source: "title" });
     const result = await beforeChange({
       value: "",
       operation: "create",
+      draft: true,
       siblingData: { slugMode: "auto" },
       data: { title: "" },
       req,
@@ -142,6 +146,32 @@ describe("slug.beforeChange", () => {
     });
     expect(result).toBe("nested");
   });
+
+  it("preserves a nested slug from the field hook context when the source is missing", async () => {
+    const beforeChange = getSlugBeforeChange({ source: "hero.title" });
+    const result = await beforeChange({
+      value: "stored-nested-slug",
+      previousValue: "stored-nested-slug",
+      path: ["seo", "slug"],
+      operation: "update",
+      siblingData: { slugMode: "auto" },
+      data: {},
+      req,
+    });
+    expect(result).toBe("stored-nested-slug");
+  });
+
+  it("normalizes a newly submitted Auto slug when its source is missing", async () => {
+    const beforeChange = getSlugBeforeChange({ source: "title" });
+    const result = await beforeChange({
+      value: "Hello World!",
+      operation: "create",
+      siblingData: { slugMode: "auto" },
+      data: {},
+      req,
+    });
+    expect(result).toBe("hello-world");
+  });
 });
 
 describe("slug.beforeChange without modeToggle", () => {
@@ -196,8 +226,20 @@ describe("slug.beforeChange without modeToggle", () => {
     ).rejects.toBeInstanceOf(ValidationError);
   });
 
-  it("uses a draft placeholder on create without a source", async () => {
-    const result = await plain()({ value: undefined, operation: "create", data: {}, req });
+  it("uses a draft placeholder on draft create without a source", async () => {
+    const result = await plain()({
+      value: undefined,
+      operation: "create",
+      draft: true,
+      data: {},
+      req,
+    });
     expect(String(result)).toMatch(/^draft-/);
+  });
+
+  it("rejects a non-draft create without a usable slug source", async () => {
+    await expect(
+      plain()({ value: undefined, operation: "create", data: {}, req }),
+    ).rejects.toBeInstanceOf(ValidationError);
   });
 });
