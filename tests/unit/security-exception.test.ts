@@ -30,7 +30,13 @@ const inventoryRaw = readFileSync(
 const lockRaw = readFileSync(resolve(root, "bun.lock"), "utf8");
 const baseline = JSON.parse(baselineRaw);
 const packageManifest = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8"));
-const changesetText = readFileSync(resolve(root, ".changeset/clear-slugs-preview.md"), "utf8");
+const changesetPath = resolve(root, ".changeset/clear-slugs-preview.md");
+let changesetText: string | undefined;
+try {
+  changesetText = readFileSync(changesetPath, "utf8");
+} catch (error) {
+  if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+}
 const changelogText = readFileSync(resolve(root, "CHANGELOG.md"), "utf8");
 const previousRelease = process.env.SECURITY_EXCEPTION_RELEASE;
 
@@ -41,13 +47,17 @@ const validate = (
     currentReport?: Record<string, unknown>;
     exception?: typeof exception;
     lockRaw?: string;
+    packageManifest?: typeof packageManifest;
+    changesetText?: string | null;
+    changelogText?: string;
   } = {},
 ) =>
   validateSecurityException({
     now: overrides.now ?? new Date("2026-12-02T18:00:00.000Z"),
-    packageManifest,
-    changesetText,
-    changelogText,
+    packageManifest: overrides.packageManifest ?? packageManifest,
+    changesetText:
+      overrides.changesetText === null ? undefined : (overrides.changesetText ?? changesetText),
+    changelogText: overrides.changelogText ?? changelogText,
     exception: overrides.exception ?? exception,
     inventory,
     baselineRaw,
@@ -69,6 +79,17 @@ describe("release-scoped security exception", () => {
     process.env.SECURITY_EXCEPTION_RELEASE = "0.2.10";
     expect(validate()).toHaveLength(19);
     expect(validate()).not.toContain("GHSA-p96f-8xj2-g85p");
+  });
+
+  it("accepts the versioned release after its approved Changeset is consumed", () => {
+    process.env.SECURITY_EXCEPTION_RELEASE = "0.2.10";
+    expect(
+      validate({
+        packageManifest: { ...packageManifest, version: "0.2.10" },
+        changesetText: null,
+        changelogText: "# Changelog\n\n## 0.2.10\n",
+      }),
+    ).toHaveLength(19);
   });
 
   it("fails closed after the fourteen-day approval window", () => {
