@@ -6,6 +6,9 @@ import { validateSecurityException } from "../../scripts/security-exception.js";
 
 const root = resolve(import.meta.dir, "../..");
 const exception = JSON.parse(readFileSync(resolve(root, "security/exceptions/0.3.0.json"), "utf8"));
+const exception031 = JSON.parse(
+  readFileSync(resolve(root, "security/exceptions/0.3.1.json"), "utf8"),
+);
 const inventory = JSON.parse(
   readFileSync(resolve(root, "artifacts/dependency-advisories-0.2.9.json"), "utf8"),
 );
@@ -27,8 +30,11 @@ const inventoryRaw = readFileSync(
 );
 const lockRaw = readFileSync(resolve(root, "bun.lock"), "utf8");
 const baseline = JSON.parse(baselineRaw);
-const readConsumerEvidence = (profile: "minimal" | "payloadLexical") => {
-  const evidence = exception.consumerEvidence[profile];
+const readConsumerEvidence = (
+  exceptionRecord: typeof exception,
+  profile: "minimal" | "payloadLexical",
+) => {
+  const evidence = exceptionRecord.consumerEvidence[profile];
   return {
     manifestRaw: readFileSync(resolve(root, evidence.manifestPath), "utf8"),
     lockRaw: readFileSync(resolve(root, evidence.lockPath), "utf8"),
@@ -38,8 +44,8 @@ const readConsumerEvidence = (profile: "minimal" | "payloadLexical") => {
   };
 };
 const consumerEvidence = {
-  minimal: readConsumerEvidence("minimal"),
-  payloadLexical: readConsumerEvidence("payloadLexical"),
+  minimal: readConsumerEvidence(exception, "minimal"),
+  payloadLexical: readConsumerEvidence(exception, "payloadLexical"),
 };
 const packageManifest = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8"));
 const changesetPath = resolve(root, ".changeset/localized-slug-source.md");
@@ -80,7 +86,14 @@ const validate = (
     inventoryRaw,
     lockRaw: overrides.lockRaw ?? lockRaw,
     currentReport: overrides.currentReport ?? baseline,
-    consumerEvidence: overrides.consumerEvidence ?? consumerEvidence,
+    consumerEvidence:
+      overrides.consumerEvidence ??
+      (overrides.exception
+        ? {
+            minimal: readConsumerEvidence(overrides.exception, "minimal"),
+            payloadLexical: readConsumerEvidence(overrides.exception, "payloadLexical"),
+          }
+        : consumerEvidence),
   });
 
 afterEach(() => {
@@ -107,6 +120,43 @@ describe("release-scoped security exception", () => {
         changelogText: "# Changelog\n\n## 0.3.0\n",
       }),
     ).toHaveLength(21);
+  });
+
+  it("accepts the separately authorized 0.3.1 exception only for its exact patch Changeset", () => {
+    process.env.SECURITY_EXCEPTION_RELEASE = "0.3.1";
+    const changeset = readFileSync(resolve(root, ".changeset/brown-ducks-install.md"), "utf8");
+    expect(
+      validate({
+        now: new Date("2026-12-03T00:00:00.000Z"),
+        exception: exception031,
+        changesetText: changeset,
+      }),
+    ).toHaveLength(21);
+    expect(exception031.sourceVersion).toBe("0.3.0");
+    expect(exception031.releaseVersion).toBe("0.3.1");
+    expect(exception031.expiresAt).toBe("2026-12-16T22:52:58Z");
+  });
+
+  it("accepts 0.3.1 versioned state after Changesets consumes the patch Changeset", () => {
+    process.env.SECURITY_EXCEPTION_RELEASE = "0.3.1";
+    expect(
+      validate({
+        now: new Date("2026-12-03T00:00:00.000Z"),
+        exception: exception031,
+        packageManifest: { ...packageManifest, version: "0.3.1" },
+        changesetText: null,
+        changelogText: "# Changelog\n\n## 0.3.1\n",
+      }),
+    ).toHaveLength(21);
+  });
+
+  it("rejects extending the 0.3.1 exception expiry", () => {
+    process.env.SECURITY_EXCEPTION_RELEASE = "0.3.1";
+    const changed = structuredClone(exception031);
+    changed.expiresAt = "2026-12-17T22:52:58Z";
+    expect(() => validate({ exception: changed })).toThrow(
+      "package or release scope does not match the candidate",
+    );
   });
 
   it("rejects the temporary exception for any other candidate version", () => {
