@@ -37,6 +37,7 @@ const previousRelease = process.env.SECURITY_EXCEPTION_RELEASE;
 const validate = (
   overrides: {
     now?: Date;
+    currentRaw?: string;
     currentReport?: Record<string, unknown>;
     exception?: typeof exception;
     lockRaw?: string;
@@ -50,6 +51,7 @@ const validate = (
     exception: overrides.exception ?? exception,
     inventory,
     baselineRaw,
+    currentRaw: overrides.currentRaw ?? baselineRaw,
     rawStderr,
     rawExitCode,
     inventoryRaw,
@@ -86,6 +88,13 @@ describe("release-scoped security exception", () => {
     });
     expect(() => validate({ currentReport: changed })).toThrow(
       "Current security findings differ from the approved complete audit baseline",
+    );
+  });
+
+  it("rejects any changed raw audit report even when findings appear unchanged", () => {
+    process.env.SECURITY_EXCEPTION_RELEASE = "0.2.10";
+    expect(() => validate({ currentRaw: `${baselineRaw}\n` })).toThrow(
+      "current raw audit differs from the retained approved baseline",
     );
   });
 

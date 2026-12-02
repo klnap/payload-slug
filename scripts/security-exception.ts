@@ -154,6 +154,7 @@ export const validateSecurityException = (args: {
   exception: SecurityException;
   inventory: Inventory;
   baselineRaw: string;
+  currentRaw: string;
   rawStderr: string;
   rawExitCode: string;
   inventoryRaw: string;
@@ -168,6 +169,7 @@ export const validateSecurityException = (args: {
     exception,
     inventory,
     baselineRaw,
+    currentRaw,
     rawStderr,
     rawExitCode,
     inventoryRaw,
@@ -232,10 +234,12 @@ export const validateSecurityException = (args: {
     sha256(baselineRaw) !== exception.auditBaseline.rawReportSha256 ||
     sha256(inventoryRaw) !== exception.auditBaseline.inventorySha256 ||
     rawStderr !== "" ||
-    rawExitCode !== `${exception.auditBaseline.exitCode}\n` ||
-    inventory.scanner.bunVersion !== Bun.version
+    rawExitCode !== `${exception.auditBaseline.exitCode}\n`
   ) {
     throw new Error("The retained raw audit baseline is invalid or has changed");
+  }
+  if (sha256(currentRaw) !== exception.auditBaseline.rawReportSha256) {
+    throw new Error("The current raw audit differs from the retained approved baseline");
   }
   if (sha256(lockRaw) !== exception.auditBaseline.lockSha256) {
     throw new Error("The full dependency graph changed; the scoped exception no longer applies");
@@ -425,6 +429,7 @@ const run = (): void => {
     exception,
     inventory,
     baselineRaw,
+    currentRaw: child.stdout,
     rawStderr,
     rawExitCode,
     inventoryRaw,
