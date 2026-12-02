@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0
+
+### Minor Changes
+
+- fe1ca20: Require localized slug fields to use an effectively localized source field.
+
 ## 0.2.10
 
 ### Patch Changes
