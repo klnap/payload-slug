@@ -5,7 +5,7 @@ import { type ChangeEvent, useEffect, useRef } from "react";
 import { GenerateButton } from "./generate-button.js";
 import { readFormFieldValue } from "./read-form-field-value.js";
 import type { SlugFieldProps } from "./slug-field.js";
-import { useGenerateFromSource } from "./use-generate-from-source.js";
+import { reportGenerationFailure, useGenerateFromSource } from "./use-generate-from-source.js";
 
 import "../../styles/slug-field.css";
 
@@ -40,6 +40,7 @@ export const SimpleSlugField = ({
   const manuallyEditedRef = useRef(false);
   const generationRef = useRef(0);
   const activeRequestRef = useRef<AbortController | null>(null);
+  const lastReportedErrorRef = useRef<string | null>(null);
   const formDisabled = disabled || field.admin?.readOnly === true;
 
   useEffect(() => {
@@ -62,8 +63,17 @@ export const SimpleSlugField = ({
     activeRequestRef.current = controller;
     const timeout = window.setTimeout(async () => {
       const result = await generateFromSource(controller.signal);
-      if (cancelled || generationId !== generationRef.current || result.status !== "success")
+      if (cancelled || generationId !== generationRef.current || result.status === "cancelled")
         return;
+      if (result.status === "error") {
+        if (lastReportedErrorRef.current !== result.reason) {
+          lastReportedErrorRef.current = result.reason;
+          reportGenerationFailure(result);
+        }
+        return;
+      }
+      lastReportedErrorRef.current = null;
+      if (result.status !== "success") return;
       lastGeneratedSourceRef.current = watchedSource;
       if (result.slug === current) return;
       lastGeneratedRef.current = result.slug;
@@ -90,7 +100,13 @@ export const SimpleSlugField = ({
               const controller = new AbortController();
               activeRequestRef.current = controller;
               const result = await generateFromSource(controller.signal);
-              if (generationId !== generationRef.current || result.status !== "success") return;
+              if (generationId !== generationRef.current || result.status === "cancelled") return;
+              if (result.status === "error") {
+                reportGenerationFailure(result);
+                return;
+              }
+              if (result.status !== "success") return;
+              lastReportedErrorRef.current = null;
               lastGeneratedRef.current = result.slug;
               lastGeneratedSourceRef.current = watchedSource;
               manuallyEditedRef.current = false;

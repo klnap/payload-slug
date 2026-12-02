@@ -8,15 +8,22 @@ export type SlugifyFunction = (args: {
   req: PayloadRequest;
 }) => string | undefined | Promise<string | undefined>;
 
+export type SlugifyFieldCustom = {
+  slugify?: SlugifyFunction;
+  isPayloadSlugField?: true;
+  source?: string;
+};
+
 export type SlugFieldArgs = {
   source: string;
   slugify?: SlugifyFunction;
   /** Applied to `slug` (and `slugMode`) when the host needs localized slugs. */
   localized?: boolean;
   /**
-   * Adds a persisted Auto/Manual mode (`slugMode`). Auto regenerates the slug from `source` on
-   * every save; Manual keeps the editor's slug. Off by default: the slug is a plain field that is
-   * filled from `source` while it is empty.
+   * Adds a persisted Auto/Manual mode (`slugMode`). Auto follows `source` while a document is a
+   * draft and on an explicit return to Auto; established published slugs stay stable when only the
+   * source changes. Manual keeps the editor's slug. Off by default, the slug is filled from
+   * `source` while it is empty.
    */
   modeToggle?: boolean;
 };

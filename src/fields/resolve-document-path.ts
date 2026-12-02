@@ -20,3 +20,21 @@ export const resolveDocumentPath = (
 
   return current;
 };
+
+export const documentPathIsPresent = (
+  data: Record<string, unknown> | null | undefined,
+  fieldPath: string,
+): boolean => {
+  if (!data || !fieldPath) return false;
+
+  const segments = fieldPath.split(".").filter(Boolean);
+  let current: unknown = data;
+
+  for (const segment of segments) {
+    if (current == null || typeof current !== "object" || Array.isArray(current)) return false;
+    if (!Object.hasOwn(current, segment)) return false;
+    current = (current as Record<string, unknown>)[segment];
+  }
+
+  return true;
+};

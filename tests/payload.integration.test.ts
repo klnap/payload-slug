@@ -20,13 +20,50 @@ beforeAll(async () => {
       {
         slug: "pages",
         versions: { drafts: true },
-        fields: [{ name: "title", type: "text" }, slugField({ source: "title", modeToggle: true })],
+        fields: [
+          { name: "title", type: "text" },
+          { name: "summary", type: "text" },
+          slugField({ source: "title", modeToggle: true }),
+        ],
+      },
+      {
+        slug: "nested-pages",
+        versions: { drafts: true },
+        fields: [
+          {
+            name: "hero",
+            type: "group",
+            fields: [{ name: "title", type: "text" }],
+          },
+          {
+            name: "seo",
+            type: "group",
+            fields: [slugField({ source: "hero.title", modeToggle: true })],
+          },
+        ],
       },
       {
         slug: "posts",
         fields: [{ name: "title", type: "text" }, slugField({ source: "title" })],
       },
+      {
+        slug: "live-pages",
+        fields: [
+          { name: "title", type: "text" },
+          { name: "summary", type: "text" },
+          slugField({ source: "title", modeToggle: true }),
+        ],
+      },
+      {
+        slug: "localized-pages",
+        versions: { drafts: true },
+        fields: [
+          { name: "title", type: "text", localized: true },
+          slugField({ source: "title", localized: true, modeToggle: true }),
+        ],
+      },
     ],
+    localization: { locales: ["en", "fr"], defaultLocale: "en", fallback: true },
   });
   payload = await getPayload({ config });
 });
@@ -37,10 +74,85 @@ afterAll(async () => {
 });
 
 const create = (data: Record<string, unknown>, draft = false) =>
-  payload.create({ collection: "pages", data: data as never, draft });
+  payload.create({
+    collection: "pages",
+    data: { ...(draft ? {} : { _status: "published" }), ...data } as never,
+    draft,
+  });
 
 describe("slugField with Payload and a real database", () => {
-  it("generates the slug from the source on create and regenerates in auto mode", async () => {
+  it("adopts an existing collection without rewriting a persisted public slug", async () => {
+    const adoptionDir = mkdtempSync(join(dir, "adoption-"));
+    const databaseURL = `file:${join(adoptionDir, "adoption.sqlite")}`;
+    let nativePayload: Payload | undefined;
+    let adoptedPayload: Payload | undefined;
+    try {
+      const nativeConfig = await buildConfig({
+        secret: "test-secret",
+        db: sqliteAdapter({ client: { url: databaseURL }, push: true }),
+        typescript: { autoGenerate: false },
+        collections: [
+          {
+            slug: "adopted-pages",
+            fields: [
+              { name: "title", type: "text" },
+              { name: "summary", type: "text" },
+              {
+                name: "slugMode",
+                type: "select",
+                defaultValue: "auto",
+                options: ["auto", "manual"],
+              },
+              { name: "slug", type: "text", required: true, unique: true, index: true },
+            ],
+          },
+        ],
+      });
+      nativePayload = await getPayload({ config: nativeConfig, key: "adoption-native" });
+      const existing = await nativePayload.create({
+        collection: "adopted-pages" as never,
+        data: {
+          title: "Original adoption title",
+          summary: "before plugin installation",
+          slugMode: "auto",
+          slug: "established-public-url",
+        } as never,
+      });
+      await nativePayload.destroy();
+      nativePayload = undefined;
+
+      const pluginConfig = await buildConfig({
+        secret: "test-secret",
+        plugins: [slug()],
+        db: sqliteAdapter({ client: { url: databaseURL }, push: true }),
+        typescript: { autoGenerate: false },
+        collections: [
+          {
+            slug: "adopted-pages",
+            fields: [
+              { name: "title", type: "text" },
+              { name: "summary", type: "text" },
+              slugField({ source: "title", modeToggle: true }),
+            ],
+          },
+        ],
+      });
+      adoptedPayload = await getPayload({ config: pluginConfig, key: "adoption-plugin" });
+      const updated = await adoptedPayload.update({
+        collection: "adopted-pages" as never,
+        id: existing.id,
+        data: { title: "Edited after installation", summary: "after" } as never,
+      });
+      expect(updated.slug).toBe("established-public-url");
+      expect(updated.slugMode).toBe("auto");
+    } finally {
+      if (nativePayload) await nativePayload.destroy();
+      if (adoptedPayload) await adoptedPayload.destroy();
+      rmSync(adoptionDir, { recursive: true, force: true });
+    }
+  });
+
+  it("generates drafts from the source and keeps published slugs stable on title edits", async () => {
     const doc = await create({ title: "Hello World" });
     expect(doc.slug).toBe("hello-world");
     expect(doc.slugMode).toBe("auto");
@@ -49,7 +161,208 @@ describe("slugField with Payload and a real database", () => {
       id: doc.id,
       data: { title: "New Title" },
     });
-    expect(updated.slug).toBe("new-title");
+    expect(updated.slug).toBe("hello-world");
+
+    const draft = await create({ title: "Draft One" }, true);
+    const changedDraft = await payload.update({
+      collection: "pages",
+      id: draft.id,
+      data: { title: "Draft Two" },
+      draft: true,
+      autosave: true,
+    });
+    expect(changedDraft.slug).toBe("draft-two");
+    const published = await payload.update({
+      collection: "pages",
+      id: draft.id,
+      data: { _status: "published" },
+    });
+    expect(published._status).toBe("published");
+    expect(published.slug).toBe("draft-two");
+  });
+
+  it("keeps incomplete drafts usable and rejects first publication while the placeholder remains", async () => {
+    const draft = await create({}, true);
+    const placeholder = draft.slug;
+    expect(draft._status).toBe("draft");
+    expect(placeholder).toMatch(/^__payload-slug-draft__-[0-9a-f]{8}-[0-9a-f-]{27}$/i);
+
+    const autosaved = await payload.update({
+      collection: "pages",
+      id: draft.id,
+      data: { summary: "Still incomplete" },
+      draft: true,
+      autosave: true,
+    });
+    expect(autosaved.slug).toBe(placeholder);
+    expect(autosaved._status).toBe("draft");
+
+    await expect(
+      payload.update({
+        collection: "pages",
+        id: draft.id,
+        data: { _status: "published" },
+      }),
+    ).rejects.toThrow();
+
+    const stillDraft = await payload.findByID({
+      collection: "pages",
+      id: draft.id,
+      draft: true,
+      overrideAccess: true,
+    });
+    expect(stillDraft._status).toBe("draft");
+    expect(stillDraft.slug).toBe(placeholder);
+  });
+
+  it("replaces the draft placeholder after the source arrives and before publishing", async () => {
+    const draft = await create({}, true);
+    const placeholder = draft.slug;
+    const updated = await payload.update({
+      collection: "pages",
+      id: draft.id,
+      data: { title: "Added Later" },
+      draft: true,
+    });
+    expect(updated.slug).toBe("added-later");
+    expect(updated.slug).not.toBe(placeholder);
+
+    const published = await payload.update({
+      collection: "pages",
+      id: draft.id,
+      data: { _status: "published" },
+    });
+    expect(published.slug).toBe("added-later");
+  });
+
+  it("rejects the exact legacy document-ID placeholder at first publication", async () => {
+    const draft = await create({}, true);
+    const legacyPlaceholder = `draft-${draft.id}`;
+    await payload.update({
+      collection: "pages",
+      id: draft.id,
+      data: { slug: legacyPlaceholder },
+      draft: true,
+    });
+
+    await expect(
+      payload.update({
+        collection: "pages",
+        id: draft.id,
+        data: { _status: "published" },
+      }),
+    ).rejects.toThrow();
+  });
+
+  it("does not mistake an ordinary draft-prefixed manual slug for a placeholder", async () => {
+    const draft = await create({ slugMode: "manual", slug: "draft-custom" }, true);
+    const published = await payload.update({
+      collection: "pages",
+      id: draft.id,
+      data: { _status: "published" },
+    });
+    expect(published.slug).toBe("draft-custom");
+  });
+
+  it("preserves a valid Manual slug on first publication", async () => {
+    const draft = await create({ title: "A Source", slugMode: "manual", slug: "Manual URL" }, true);
+    expect(draft.slug).toBe("manual-url");
+    const published = await payload.update({
+      collection: "pages",
+      id: draft.id,
+      data: { _status: "published" },
+    });
+    expect(published.slug).toBe("manual-url");
+    expect(published.slugMode).toBe("manual");
+  });
+
+  it("preserves an existing published slug on unrelated updates and permits an explicit slug edit", async () => {
+    const doc = await create({ title: "Stable Title", summary: "Before" });
+    const unrelated = await payload.update({
+      collection: "pages",
+      id: doc.id,
+      data: { summary: "After" },
+    });
+    expect(unrelated.slug).toBe("stable-title");
+
+    const explicit = await payload.update({
+      collection: "pages",
+      id: doc.id,
+      data: { slug: "New Public URL" },
+    });
+    expect(explicit.slug).toBe("new-public-url");
+  });
+
+  it("restores a published version without changing the established slug", async () => {
+    const doc = await create({ title: "Version Baseline", summary: "Original" });
+    await payload.update({
+      collection: "pages",
+      id: doc.id,
+      data: { title: "Version Changed", summary: "Updated" },
+    });
+
+    const versions = await payload.findVersions({
+      collection: "pages",
+      where: { parent: { equals: doc.id } },
+      overrideAccess: true,
+    });
+    const baseline = versions.docs.find((version) => version.version.title === "Version Baseline");
+    expect(baseline).toBeDefined();
+    if (!baseline) throw new Error("Expected the baseline version to exist");
+
+    const restored = await payload.restoreVersion({
+      collection: "pages",
+      id: baseline.id,
+      overrideAccess: true,
+    });
+    expect(restored._status).toBe("published");
+    expect(restored.title).toBe("Version Baseline");
+    expect(restored.slug).toBe("version-baseline");
+  });
+
+  it("keeps established slugs stable in collections without a draft lifecycle", async () => {
+    const doc = await payload.create({
+      collection: "live-pages",
+      data: { title: "Initial Live Title", summary: "before" },
+    });
+    expect(doc.slug).toBe("initial-live-title");
+    expect(doc._status).toBeUndefined();
+
+    const updated = await payload.update({
+      collection: "live-pages",
+      id: doc.id,
+      data: { title: "Changed Live Title", summary: "after" },
+    });
+    expect(updated.slug).toBe("initial-live-title");
+
+    await payload.update({
+      collection: "live-pages",
+      id: doc.id,
+      data: { slugMode: "manual" },
+    });
+    const returnedToAuto = await payload.update({
+      collection: "live-pages",
+      id: doc.id,
+      data: { slugMode: "auto" },
+    });
+    expect(returnedToAuto.slug).toBe("changed-live-title");
+  });
+
+  it("resolves and persists nested source and slug fields", async () => {
+    const doc = await payload.create({
+      collection: "nested-pages",
+      draft: true,
+      data: { hero: { title: "Nested One" }, seo: { slugMode: "auto" } },
+    });
+    expect(doc.seo.slug).toBe("nested-one");
+
+    const updated = await payload.update({
+      collection: "nested-pages",
+      id: doc.id,
+      draft: true,
+      data: { hero: { title: "Nested Two" } },
+    });
+    expect(updated.seo.slug).toBe("nested-two");
   });
 
   it("keeps and normalizes a manual slug when the source changes", async () => {
@@ -75,7 +388,7 @@ describe("slugField with Payload and a real database", () => {
   it("gives a draft without a source a unique placeholder", async () => {
     const a = await create({}, true);
     const b = await create({}, true);
-    expect(a.slug).toMatch(/^draft-/);
+    expect(a.slug).toMatch(/^__payload-slug-draft__-/);
     expect(b.slug).not.toBe(a.slug);
   });
 
@@ -94,5 +407,176 @@ describe("slugField with Payload and a real database", () => {
       data: { title: "Another", slug: "My Own" },
     });
     expect(custom.slug).toBe("my-own");
+  });
+
+  it("keeps localized slugs and Auto/Manual modes independent across locales", async () => {
+    const doc = await payload.create({
+      collection: "localized-pages",
+      locale: "en",
+      data: { _status: "published", title: "English title", slugMode: "auto" },
+    });
+    expect(doc.slug).toBe("english-title");
+
+    const french = await payload.update({
+      collection: "localized-pages",
+      id: doc.id,
+      locale: "fr",
+      fallbackLocale: false,
+      data: { title: "Titre français", slugMode: "manual", slug: "manuel-fr" },
+    });
+    expect(french.slug).toBe("manuel-fr");
+    expect(french.slugMode).toBe("manual");
+
+    const english = await payload.findByID({
+      collection: "localized-pages",
+      id: doc.id,
+      locale: "en",
+      fallbackLocale: false,
+    });
+    expect(english.slug).toBe("english-title");
+    expect(english.slugMode).toBe("auto");
+
+    const englishUpdated = await payload.update({
+      collection: "localized-pages",
+      id: doc.id,
+      locale: "en",
+      fallbackLocale: false,
+      data: { title: "Changed English title" },
+    });
+    expect(englishUpdated.slug).toBe("english-title");
+
+    const frenchUpdated = await payload.update({
+      collection: "localized-pages",
+      id: doc.id,
+      locale: "fr",
+      fallbackLocale: false,
+      data: { title: "Autre titre français" },
+    });
+    expect(frenchUpdated.slug).toBe("manuel-fr");
+
+    await expect(
+      payload.create({
+        collection: "localized-pages",
+        locale: "fr",
+        fallbackLocale: false,
+        data: { _status: "published", title: "Duplicated title", slug: "english-title" },
+      }),
+    ).resolves.toBeDefined();
+  });
+
+  it("does not publish another locale while a localized draft placeholder remains", async () => {
+    const draft = await payload.create({
+      collection: "localized-pages",
+      locale: "en",
+      draft: true,
+      data: {},
+    });
+    const englishPlaceholder = draft.slug;
+
+    const frenchDraft = await payload.update({
+      collection: "localized-pages",
+      id: draft.id,
+      locale: "fr",
+      fallbackLocale: false,
+      draft: true,
+      data: { title: "Une page française" },
+    });
+    expect(frenchDraft.slug).toBe("une-page-francaise");
+
+    await expect(
+      payload.update({
+        collection: "localized-pages",
+        id: draft.id,
+        locale: "fr",
+        data: { _status: "published" },
+      }),
+    ).rejects.toThrow();
+
+    const englishUnchanged = await payload.findByID({
+      collection: "localized-pages",
+      id: draft.id,
+      locale: "en",
+      fallbackLocale: false,
+      draft: true,
+    });
+    expect(englishUnchanged.slug).toBe(englishPlaceholder);
+    expect(englishUnchanged._status).toBe("draft");
+  });
+
+  it("keeps read fallback separate from stored localized slugs", async () => {
+    const doc = await payload.create({
+      collection: "localized-pages",
+      locale: "en",
+      data: { _status: "published", title: "English only" },
+    });
+    const withoutFallback = await payload.findByID({
+      collection: "localized-pages",
+      id: doc.id,
+      locale: "fr",
+      fallbackLocale: false,
+    });
+    const withFallback = await payload.findByID({
+      collection: "localized-pages",
+      id: doc.id,
+      locale: "fr",
+      fallbackLocale: "en",
+    });
+    expect(withoutFallback.slug).toBeUndefined();
+    expect(withFallback.slug).toBe("english-only");
+
+    const frenchUpdate = await payload.update({
+      collection: "localized-pages",
+      id: doc.id,
+      locale: "fr",
+      fallbackLocale: "en",
+      data: { title: "Titre français" },
+    });
+    expect(frenchUpdate.slug).toBe("titre-francais");
+
+    const englishAfter = await payload.findByID({
+      collection: "localized-pages",
+      id: doc.id,
+      locale: "en",
+      fallbackLocale: false,
+    });
+    expect(englishAfter.slug).toBe("english-only");
+  });
+
+  it("generates Auto draft slugs independently while preserving a Manual locale", async () => {
+    const draft = await payload.create({
+      collection: "localized-pages",
+      locale: "en",
+      draft: true,
+      data: { title: "First English title" },
+    });
+    const french = await payload.update({
+      collection: "localized-pages",
+      id: draft.id,
+      locale: "fr",
+      fallbackLocale: false,
+      draft: true,
+      data: { title: "Premier titre français", slugMode: "manual", slug: "manuel-fr" },
+    });
+    expect(french.slug).toBe("manuel-fr");
+
+    const changedEnglish = await payload.update({
+      collection: "localized-pages",
+      id: draft.id,
+      locale: "en",
+      fallbackLocale: false,
+      draft: true,
+      data: { title: "Updated English title" },
+    });
+    expect(changedEnglish.slug).toBe("updated-english-title");
+
+    const changedFrench = await payload.update({
+      collection: "localized-pages",
+      id: draft.id,
+      locale: "fr",
+      fallbackLocale: false,
+      draft: true,
+      data: { title: "Second French title" },
+    });
+    expect(changedFrench.slug).toBe("manuel-fr");
   });
 });

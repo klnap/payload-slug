@@ -11,7 +11,6 @@ type BeforeChangeHook = (args: {
   previousSiblingDoc?: Record<string, unknown>;
   previousValue?: unknown;
   path?: (string | number)[];
-  draft?: boolean;
   operation: "create" | "update";
   req: Record<string, unknown>;
 }) => Promise<unknown>;
@@ -87,12 +86,11 @@ describe("slug.beforeChange", () => {
     const result = await beforeChange({
       value: "",
       operation: "create",
-      draft: true,
       siblingData: { slugMode: "auto" },
-      data: { title: "" },
+      data: { title: "", _status: "draft" },
       req,
     });
-    expect(result).toMatch(/^draft-/);
+    expect(result).toMatch(/^__payload-slug-draft__-/);
   });
 
   it("keeps a submitted slug on create when auto source is unavailable", async () => {
@@ -172,6 +170,54 @@ describe("slug.beforeChange", () => {
     });
     expect(result).toBe("hello-world");
   });
+
+  it("rejects publishing an internal Auto placeholder without a source", async () => {
+    const beforeChange = getSlugBeforeChange({ source: "title" });
+    const placeholder = "__payload-slug-draft__-123e4567-e89b-42d3-a456-426614174000";
+    await expect(
+      beforeChange({
+        value: placeholder,
+        previousValue: placeholder,
+        operation: "update",
+        siblingData: { slugMode: "auto" },
+        previousSiblingDoc: { slugMode: "auto" },
+        originalDoc: { slug: placeholder, _status: "draft" },
+        data: { _status: "published" },
+        req,
+      }),
+    ).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  it("does not rewrite a historical published placeholder on an unrelated update", async () => {
+    const beforeChange = getSlugBeforeChange({ source: "title" });
+    const placeholder = "draft-123e4567-e89b-42d3-a456-426614174000";
+    const result = await beforeChange({
+      value: placeholder,
+      previousValue: placeholder,
+      operation: "update",
+      siblingData: { slugMode: "auto" },
+      previousSiblingDoc: { slugMode: "auto" },
+      originalDoc: { slug: placeholder, title: "Published title", _status: "published" },
+      data: { summary: "Changed" },
+      req,
+    });
+    expect(result).toBe(placeholder);
+  });
+
+  it("preserves a manually chosen draft-prefixed slug on publication", async () => {
+    const beforeChange = getSlugBeforeChange({ source: "title" });
+    const result = await beforeChange({
+      value: "draft-my-custom-url",
+      previousValue: "draft-my-custom-url",
+      operation: "update",
+      siblingData: { slugMode: "manual" },
+      previousSiblingDoc: { slugMode: "manual" },
+      originalDoc: { slug: "draft-my-custom-url", _status: "draft" },
+      data: { _status: "published" },
+      req,
+    });
+    expect(result).toBe("draft-my-custom-url");
+  });
 });
 
 describe("slug.beforeChange without modeToggle", () => {
@@ -230,11 +276,10 @@ describe("slug.beforeChange without modeToggle", () => {
     const result = await plain()({
       value: undefined,
       operation: "create",
-      draft: true,
-      data: {},
+      data: { _status: "draft" },
       req,
     });
-    expect(String(result)).toMatch(/^draft-/);
+    expect(String(result)).toMatch(/^__payload-slug-draft__-/);
   });
 
   it("rejects a non-draft create without a usable slug source", async () => {

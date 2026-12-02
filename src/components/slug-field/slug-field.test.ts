@@ -8,7 +8,7 @@ let effects: Array<() => undefined | (() => void)> = [];
 const refs: Array<{ current: unknown }> = [];
 const slugUpdates: string[] = [];
 let scheduled: (() => void) | undefined;
-let resolveSlug: ((value: string) => void) | undefined;
+let resolveSlug: ((value: { status: "success"; slug: string }) => void) | undefined;
 
 mock.module("react", () => ({
   useCallback: (callback: (...args: never[]) => unknown) => callback,
@@ -31,6 +31,7 @@ mock.module("react/jsx-runtime", () => ({
 mock.module("@payloadcms/ui", () => ({
   FieldLabel: "label",
   TextInput: "input",
+  useDocumentInfo: () => ({ hasPublishedDoc: false }),
   useField: ({ path }: { path: string }) =>
     path === "slug"
       ? {
@@ -51,8 +52,9 @@ mock.module("@payloadcms/ui", () => ({
 }));
 
 mock.module("./use-generate-from-source.js", () => ({
+  reportGenerationFailure: () => undefined,
   useGenerateFromSource: () => () =>
-    new Promise<string>((resolve) => {
+    new Promise<{ status: "success"; slug: string }>((resolve) => {
       resolveSlug = resolve;
     }),
 }));
@@ -97,7 +99,7 @@ test("does not apply a pending automatic slug after the field is disabled", asyn
     const disabledEffects = render(true);
     for (const cleanup of cleanups) cleanup?.();
     for (const effect of disabledEffects) effect();
-    resolveSlug?.("late-slug");
+    resolveSlug?.({ status: "success", slug: "late-slug" });
     await Promise.resolve();
 
     expect(resolveSlug).toBeDefined();

@@ -1,6 +1,13 @@
 "use client";
 
-import { FieldLabel, TextInput, useField, useForm, useFormFields } from "@payloadcms/ui";
+import {
+  FieldLabel,
+  TextInput,
+  useDocumentInfo,
+  useField,
+  useForm,
+  useFormFields,
+} from "@payloadcms/ui";
 import type { TextFieldClientProps } from "payload";
 import { type ChangeEvent, useCallback, useEffect, useRef } from "react";
 import type { SlugFieldClientProps, SlugMode } from "../../types.js";
@@ -8,7 +15,7 @@ import { GenerateButton } from "./generate-button.js";
 import { readFormFieldValue } from "./read-form-field-value.js";
 import { SimpleSlugField } from "./simple-slug-field.js";
 import { slugModePathFromSlugPath } from "./slug-mode-path.js";
-import { useGenerateFromSource } from "./use-generate-from-source.js";
+import { reportGenerationFailure, useGenerateFromSource } from "./use-generate-from-source.js";
 import { useSlugTranslation } from "./use-slug-t.js";
 
 import "../../styles/slug-field.css";
@@ -45,11 +52,13 @@ const ModeToggleSlugField = ({
   const slugMode: SlugMode = isSlugMode(slugModeValue) ? slugModeValue : "auto";
 
   const { getDataByPath } = useForm();
+  const { hasPublishedDoc } = useDocumentInfo();
   const t = useSlugTranslation();
 
   const lastManualSlugRef = useRef<string | null>(null);
   const liveSyncGenerationRef = useRef(0);
   const activeRequestRef = useRef<AbortController | null>(null);
+  const lastReportedErrorRef = useRef<string | null>(null);
 
   const watchedSourceValue = useFormFields(([fields]) =>
     readFormFieldValue(fields as Record<string, { value?: unknown }>, source),
@@ -96,6 +105,14 @@ const ModeToggleSlugField = ({
         return;
       }
 
+      if (result.status === "error") {
+        if (lastReportedErrorRef.current !== result.reason) {
+          lastReportedErrorRef.current = result.reason;
+          reportGenerationFailure(result);
+        }
+        return;
+      }
+      lastReportedErrorRef.current = null;
       if (result.status !== "success") return;
 
       const resolved = result.slug;
@@ -114,7 +131,7 @@ const ModeToggleSlugField = ({
     void watchedSourceValue;
     const generationId = ++liveSyncGenerationRef.current;
     activeRequestRef.current?.abort();
-    if (!isAuto || formDisabled) {
+    if (!isAuto || formDisabled || hasPublishedDoc) {
       return;
     }
 
@@ -129,7 +146,7 @@ const ModeToggleSlugField = ({
       }
       activeRequestRef.current?.abort();
     };
-  }, [applyGeneratedSlug, formDisabled, isAuto, watchedSourceValue]);
+  }, [applyGeneratedSlug, formDisabled, hasPublishedDoc, isAuto, watchedSourceValue]);
 
   const toggleMode = useCallback(async () => {
     if (formDisabled) return;
@@ -165,8 +182,14 @@ const ModeToggleSlugField = ({
               const controller = new AbortController();
               activeRequestRef.current = controller;
               const result = await generateFromSource(controller.signal);
-              if (generationId !== liveSyncGenerationRef.current || result.status !== "success")
+              if (generationId !== liveSyncGenerationRef.current || result.status === "cancelled")
                 return;
+              if (result.status === "error") {
+                reportGenerationFailure(result);
+                return;
+              }
+              if (result.status !== "success") return;
+              lastReportedErrorRef.current = null;
               if (getDataByPath(slugModePath) !== "manual") return;
               const next = result.slug;
               setSlug(next);

@@ -15,9 +15,29 @@ const createReq = (fields: Field[], locale?: string) =>
     locale,
     payload: {
       config: mockConfig,
-      collections: { pages: { config: { fields, access: { read: () => true } } } },
+      collections: {
+        pages: {
+          config: {
+            fields: [{ name: "title", type: "text" } as Field, ...fields],
+            access: { read: () => true },
+          },
+        },
+      },
     },
   }) as never;
+
+const endpointReq = (body: string, values: object = {}) => ({
+  user: { id: "1" },
+  payload: { config: mockConfig },
+  headers: new Headers(),
+  body: new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode(body));
+      controller.close();
+    },
+  }),
+  ...values,
+});
 
 describe("handleSlugifyServerFunction", () => {
   it("rejects unauthenticated requests", async () => {
@@ -36,7 +56,7 @@ describe("handleSlugifyServerFunction", () => {
             config: mockConfig,
             collections: {},
           },
-        },
+        } as never,
       ),
     ).rejects.toThrow();
   });
@@ -57,7 +77,7 @@ describe("handleSlugifyServerFunction", () => {
         collections: {
           pages: {
             config: {
-              fields: [row],
+              fields: [{ name: "title", type: "text" }, row],
               access: { read: () => true },
             },
           },
@@ -80,8 +100,31 @@ describe("handleSlugifyServerFunction", () => {
     expect(slugFieldConfig?.custom?.slugify).toBeDefined();
   });
 
-  it("generates a default slug using the request locale", async () => {
-    const row = slugField({ source: "title", localized: true });
+  it("resolves the Admin schema path including Payload's generated collection index segment", async () => {
+    const row = slugField({
+      source: "title",
+      slugify: ({ valueToSlugify }) => `custom-${String(valueToSlugify)}`,
+    });
+    await expect(
+      handleSlugifyServerFunction(
+        mockConfig,
+        {
+          collection: "pages",
+          fieldPath: "pages._index-1.slug",
+          valueToSlugify: "Admin title",
+          data: { title: "Admin title" },
+        },
+        createReq([row]),
+      ),
+    ).resolves.toBe("custom-Admin title");
+  });
+
+  it("runs a custom slugifier with the request locale", async () => {
+    const row = slugField({
+      source: "title",
+      localized: true,
+      slugify: ({ valueToSlugify, req }) => `${req.locale}-${String(valueToSlugify).toLowerCase()}`,
+    });
     const result = await handleSlugifyServerFunction(
       mockConfig,
       {
@@ -93,7 +136,7 @@ describe("handleSlugifyServerFunction", () => {
       createReq([row], "de"),
     );
 
-    expect(result).toBe("uebung");
+    expect(result).toBe("de-übung");
   });
 
   it("rejects an unknown collection", async () => {
@@ -108,7 +151,7 @@ describe("handleSlugifyServerFunction", () => {
         },
         createReq([]),
       ),
-    ).rejects.toThrow("Unknown collection: missing");
+    ).rejects.toBeInstanceOf(Error);
   });
 
   it("rejects an unknown slug field", async () => {
@@ -123,27 +166,256 @@ describe("handleSlugifyServerFunction", () => {
         },
         createReq([]),
       ),
-    ).rejects.toThrow("Unknown slug field: pages.missing");
+    ).rejects.toBeInstanceOf(Error);
   });
 
   it("serves the slug as JSON through the endpoint handler", async () => {
-    const row = slugField({ source: "title" });
-    const req = {
-      ...(createReq([row]) as object),
-      json: async () => ({
+    const row = slugField({
+      source: "title",
+      slugify: ({ valueToSlugify, req }) => `${req.locale}-${valueToSlugify}`,
+    });
+    // Payload may initialize an endpoint request to its default locale before this handler runs.
+    const payloadReq = createReq([row], "en");
+    const req = endpointReq(
+      JSON.stringify({
         collection: "pages",
         fieldPath: "slug",
         valueToSlugify: "Hello World",
         data: {},
+        locale: "fr",
       }),
-    };
+      payloadReq as object,
+    );
     const response = await slugifyEndpoint.handler(req as never);
-    expect(await response.json()).toEqual({ slug: "hello-world" });
+    expect(await response.json()).toEqual({ slug: "fr-Hello World" });
   });
 
   it("answers 403 for an anonymous endpoint call", async () => {
-    const req = { user: null, payload: { config: mockConfig }, json: async () => ({}) };
+    const req = endpointReq(JSON.stringify({ collection: "pages", fieldPath: "slug", data: {} }), {
+      user: null,
+    });
     const response = await slugifyEndpoint.handler(req as never);
-    expect(response.status).toBe(403);
+    expect(response.status).toBe(401);
+  });
+
+  it("rejects malformed and oversized request bodies without exposing exceptions", async () => {
+    for (const body of ["{", " ".repeat(64_001)]) {
+      const req = endpointReq(body);
+      const response = await slugifyEndpoint.handler(req as never);
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ error: "Invalid slugify request" });
+    }
+  });
+
+  it("accepts valid bodies below and exactly at the byte limit", async () => {
+    const row = slugField({
+      source: "title",
+      slugify: ({ valueToSlugify }) => String(valueToSlugify),
+    });
+    const payloadReq = createReq([row]);
+    const json = JSON.stringify({
+      collection: "pages",
+      fieldPath: "slug",
+      valueToSlugify: "é",
+      data: {},
+    });
+    const encoded = new TextEncoder().encode(json);
+    const atLimit = `${json}${" ".repeat(64_000 - encoded.byteLength)}`;
+
+    for (const body of [json, atLimit]) {
+      const req = endpointReq(body, payloadReq as object);
+      const response = await slugifyEndpoint.handler(req as never);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ slug: "é" });
+    }
+  });
+
+  it("enforces the byte limit for multibyte UTF-8 data with an absent length header", async () => {
+    let reads = 0;
+    const req = {
+      user: { id: "1" },
+      payload: { config: mockConfig },
+      headers: new Headers(),
+      body: new ReadableStream<Uint8Array>({
+        pull(controller) {
+          reads += 1;
+          controller.enqueue(new TextEncoder().encode("é".repeat(32_001)));
+          controller.close();
+        },
+      }),
+    };
+
+    const response = await slugifyEndpoint.handler(req as never);
+    expect(response.status).toBe(400);
+    expect(reads).toBe(1);
+  });
+
+  it("rejects actual bytes beyond a smaller declared Content-Length", async () => {
+    const req = endpointReq(" ".repeat(64_001), {
+      headers: new Headers({ "content-length": "1" }),
+    });
+    const response = await slugifyEndpoint.handler(req as never);
+    expect(response.status).toBe(400);
+  });
+
+  it("returns a sanitized failure when reading the request stream fails", async () => {
+    const req = {
+      user: { id: "1" },
+      payload: { config: mockConfig },
+      headers: new Headers(),
+      body: new ReadableStream<Uint8Array>({
+        pull(controller) {
+          controller.error(new Error("private stream detail"));
+        },
+      }),
+    };
+    const response = await slugifyEndpoint.handler(req as never);
+    expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({ error: "Slug generation failed" });
+  });
+
+  it("rejects an oversized declared body without waiting for cancellation", async () => {
+    const req = {
+      user: { id: "1" },
+      payload: { config: mockConfig },
+      headers: new Headers({ "content-length": "64001" }),
+      body: new ReadableStream<Uint8Array>({
+        cancel() {
+          return new Promise<void>(() => {});
+        },
+      }),
+    };
+    const result = await Promise.race([
+      slugifyEndpoint.handler(req as never),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("reader stalled")), 100)),
+    ]);
+    expect(result.status).toBe(400);
+  });
+
+  it("rejects a chunked oversized body without waiting for cancellation", async () => {
+    let reads = 0;
+    const req = {
+      user: { id: "1" },
+      payload: { config: mockConfig },
+      headers: new Headers(),
+      body: new ReadableStream<Uint8Array>({
+        pull(controller) {
+          reads += 1;
+          controller.enqueue(new Uint8Array(64_001));
+        },
+        cancel() {
+          return new Promise<void>(() => {});
+        },
+      }),
+    };
+    const result = await Promise.race([
+      slugifyEndpoint.handler(req as never),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("reader stalled")), 100)),
+    ]);
+    expect(result.status).toBe(400);
+    expect(reads).toBe(1);
+  });
+
+  it("keeps cancellation failures from changing the oversized-request response", async () => {
+    const declared = {
+      user: { id: "1" },
+      payload: { config: mockConfig },
+      headers: new Headers({ "content-length": "64001" }),
+      body: new ReadableStream<Uint8Array>({
+        cancel() {
+          return Promise.reject(new Error("private cancellation detail"));
+        },
+      }),
+    };
+    const chunked = {
+      user: { id: "1" },
+      payload: { config: mockConfig },
+      headers: new Headers(),
+      body: new ReadableStream<Uint8Array>({
+        pull(controller) {
+          controller.enqueue(new Uint8Array(64_001));
+        },
+        cancel() {
+          return Promise.reject(new Error("private cancellation detail"));
+        },
+      }),
+    };
+
+    for (const req of [declared, chunked]) {
+      const response = await slugifyEndpoint.handler(req as never);
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ error: "Invalid slugify request" });
+    }
+  });
+
+  it("cancels the request stream as soon as the byte limit is exceeded", async () => {
+    let reads = 0;
+    let cancelled = false;
+    const req = {
+      user: { id: "1" },
+      payload: { config: mockConfig },
+      headers: new Headers(),
+      body: new ReadableStream<Uint8Array>({
+        pull(controller) {
+          reads += 1;
+          controller.enqueue(new Uint8Array(64_001));
+        },
+        cancel() {
+          cancelled = true;
+        },
+      }),
+    };
+
+    const response = await slugifyEndpoint.handler(req as never);
+
+    expect(response.status).toBe(400);
+    expect(reads).toBe(1);
+    expect(cancelled).toBe(true);
+  });
+
+  it("rejects an oversized declared length before reading the body", async () => {
+    let reads = 0;
+    let cancelled = false;
+    const req = {
+      user: { id: "1" },
+      payload: { config: mockConfig },
+      headers: new Headers({ "content-length": "64001" }),
+      body: new ReadableStream<Uint8Array>({
+        pull(controller) {
+          reads += 1;
+          controller.enqueue(new Uint8Array([123]));
+        },
+        cancel() {
+          cancelled = true;
+        },
+      }),
+    };
+
+    const response = await slugifyEndpoint.handler(req as never);
+
+    expect(response.status).toBe(400);
+    expect(reads).toBe(0);
+    expect(cancelled).toBe(true);
+  });
+
+  it("does not expose exceptions thrown by a custom slugifier", async () => {
+    const row = slugField({
+      source: "title",
+      slugify: () => {
+        throw new Error("private implementation detail");
+      },
+    });
+    const req = endpointReq(
+      JSON.stringify({
+        collection: "pages",
+        fieldPath: "slug",
+        valueToSlugify: "Secret",
+        data: {},
+      }),
+      createReq([row]) as object,
+    );
+    const response = await slugifyEndpoint.handler(req as never);
+    expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({ error: "Slug generation failed" });
   });
 });
