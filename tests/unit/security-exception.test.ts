@@ -77,8 +77,11 @@ afterEach(() => {
 describe("release-scoped security exception", () => {
   it("accepts only the exact high-severity baseline advisories", () => {
     process.env.SECURITY_EXCEPTION_RELEASE = "0.2.10";
-    expect(validate()).toHaveLength(19);
+    expect(validate()).toHaveLength(21);
+    expect(validate()).toContain("GHSA-xm6h-2993-3ch9");
+    expect(validate()).toContain("GHSA-9hmx-4f52-v64x");
     expect(validate()).not.toContain("GHSA-p96f-8xj2-g85p");
+    expect(exception.expiresAt).toBe("2026-12-16T17:56:24Z");
   });
 
   it("accepts the versioned release after its approved Changeset is consumed", () => {
@@ -89,7 +92,7 @@ describe("release-scoped security exception", () => {
         changesetText: null,
         changelogText: "# Changelog\n\n## 0.2.10\n",
       }),
-    ).toHaveLength(19);
+    ).toHaveLength(21);
   });
 
   it("rejects the temporary exception for any other candidate version", () => {
@@ -142,7 +145,7 @@ describe("release-scoped security exception", () => {
     const changed = structuredClone(exception);
     changed.advisories[0].dependencyPaths.push("unexpected > dependency");
     expect(() => validate({ exception: changed })).toThrow(
-      "does not exactly match the 19 approved high advisories and paths",
+      "does not exactly match the 21 approved high advisories and paths",
     );
   });
 

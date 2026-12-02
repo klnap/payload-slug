@@ -6,7 +6,7 @@
   "approvedAt": "2026-12-02T17:56:24Z",
   "expiresAt": "2026-12-16T17:56:24Z",
   "maxValidityDays": 14,
-  "approval": "Explicit maintainer authorization for release 0.2.10 in the release request.",
+  "approval": "Explicit maintainer authorization for release 0.2.10, exactly the 19 existing high advisories plus GHSA-xm6h-2993-3ch9 and GHSA-9hmx-4f52-v64x on the verified npm@12.2.3 > tar@7.5.23 paths.",
   "policy": "Release-specific risk acceptance only. Remove immediately when compatible remediation is available; expiration is fail-closed. This is not a vulnerability suppression or a claim that the dependencies are safe.",
   "changeset": {
     "path": ".changeset/clear-slugs-preview.md",
@@ -19,13 +19,13 @@
     "path": "security/audit-results/0.2.10-bun-audit.json",
     "command": "bun audit --json",
     "exitCode": 1,
-    "uniqueAdvisories": 24,
-    "high": 19,
+    "uniqueAdvisories": 26,
+    "high": 21,
     "moderate": 5,
-    "rawReportSha256": "4a84a479f8b4437e8aff5981a3c7d535c3cdce9ba038301d1c7bc2b0da0a5913",
+    "rawReportSha256": "cd03fcb8d4b854be4266b3e0917d9737131e089b98fd78297bd5307cd04ae773",
     "compareAllFindingsExactly": true,
     "rawStderrPath": "security/audit-results/0.2.10-bun-audit.stderr",
-    "inventorySha256": "839dd1aeda532d9747761d8b779f9ca4cb58a7146c8e556f8aa6a61f871db466",
+    "inventorySha256": "bd5182cebf28c5bb391b997ece8d93c007b30cf4fa5b0caa2cde946863db7181",
     "lockSha256": "a4c68852ae1f7313b6ba3a9adf284493ed801662623143586c30e5289b6f89a4",
     "rawExitCodePath": "security/audit-results/0.2.10-bun-audit.exit-code"
   },
@@ -34,30 +34,6 @@
     "happyDom": "Installed through the private Payload/Lexical playground and supported Payload/Lexical consumer dependency path. The default plugin runtime does not depend on Happy DOM. The accepted risk applies only to the exact upstream paths and versions listed here."
   },
   "advisories": [
-    {
-      "id": "GHSA-834v-8h66-3h79",
-      "package": "happy-dom",
-      "severity": "high",
-      "lockfileVersion": "20.14.6",
-      "installedOrBundledVersions": ["20.14.6"],
-      "vulnerableRange": ">=17.0.0 <=21.0.3",
-      "fixedVersions": ["21.0.4"],
-      "dependencyPaths": [
-        "workspace:payload-slug-example > @payloadcms/richtext-lexical@3.94.1 > @lexical/headless@0.50.0 > happy-dom@20.14.6"
-      ]
-    },
-    {
-      "id": "GHSA-c8p4-j97h-3vg8",
-      "package": "happy-dom",
-      "severity": "high",
-      "lockfileVersion": "20.14.6",
-      "installedOrBundledVersions": ["20.14.6"],
-      "vulnerableRange": "<=20.14.6",
-      "fixedVersions": ["21.0.0"],
-      "dependencyPaths": [
-        "workspace:payload-slug-example > @payloadcms/richtext-lexical@3.94.1 > @lexical/headless@0.50.0 > happy-dom@20.14.6"
-      ]
-    },
     {
       "id": "GHSA-25mm-r35j-6hgm",
       "package": "tar",
@@ -149,6 +125,18 @@
       ]
     },
     {
+      "id": "GHSA-834v-8h66-3h79",
+      "package": "happy-dom",
+      "severity": "high",
+      "lockfileVersion": "20.14.6",
+      "installedOrBundledVersions": ["20.14.6"],
+      "vulnerableRange": ">=17.0.0 <=21.0.3",
+      "fixedVersions": ["21.0.4"],
+      "dependencyPaths": [
+        "workspace:payload-slug-example > @payloadcms/richtext-lexical@3.94.1 > @lexical/headless@0.50.0 > happy-dom@20.14.6"
+      ]
+    },
+    {
       "id": "GHSA-98v3-7xjr-fg83",
       "package": "tar",
       "severity": "high",
@@ -161,6 +149,33 @@
         "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
         "npm@12.2.3 > node-gyp@13.1.0 > bundled tar@7.5.22",
         "npm@12.2.3 > pacote@22.0.1 > bundled tar@7.5.22"
+      ]
+    },
+    {
+      "id": "GHSA-9hmx-4f52-v64x",
+      "package": "tar",
+      "severity": "high",
+      "lockfileVersion": "7.5.23",
+      "installedOrBundledVersions": ["7.5.22", "7.5.23"],
+      "vulnerableRange": "<8.0.0",
+      "fixedVersions": ["8.0.0"],
+      "dependencyPaths": [
+        "@klnap/payload-slug (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
+        "npm@12.2.3 > node-gyp@13.1.0 > bundled tar@7.5.22",
+        "npm@12.2.3 > pacote@22.0.1 > bundled tar@7.5.22"
+      ]
+    },
+    {
+      "id": "GHSA-c8p4-j97h-3vg8",
+      "package": "happy-dom",
+      "severity": "high",
+      "lockfileVersion": "20.14.6",
+      "installedOrBundledVersions": ["20.14.6"],
+      "vulnerableRange": "<=20.14.6",
+      "fixedVersions": ["21.0.0"],
+      "dependencyPaths": [
+        "workspace:payload-slug-example > @payloadcms/richtext-lexical@3.94.1 > @lexical/headless@0.50.0 > happy-dom@20.14.6"
       ]
     },
     {
@@ -300,6 +315,21 @@
     },
     {
       "id": "GHSA-wpwg-r92p-fjjh",
+      "package": "tar",
+      "severity": "high",
+      "lockfileVersion": "7.5.23",
+      "installedOrBundledVersions": ["7.5.22", "7.5.23"],
+      "vulnerableRange": "<8.0.0",
+      "fixedVersions": ["8.0.0"],
+      "dependencyPaths": [
+        "@klnap/payload-slug (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
+        "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
+        "npm@12.2.3 > node-gyp@13.1.0 > bundled tar@7.5.22",
+        "npm@12.2.3 > pacote@22.0.1 > bundled tar@7.5.22"
+      ]
+    },
+    {
+      "id": "GHSA-xm6h-2993-3ch9",
       "package": "tar",
       "severity": "high",
       "lockfileVersion": "7.5.23",
