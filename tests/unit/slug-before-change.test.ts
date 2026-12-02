@@ -11,6 +11,10 @@ type BeforeChangeHook = (args: {
   previousSiblingDoc?: Record<string, unknown>;
   previousValue?: unknown;
   path?: (string | number)[];
+  schemaPath?: string[];
+  field?: Field;
+  collection?: { fields: Field[] };
+  global?: null;
   operation: "create" | "update";
   req: Record<string, unknown>;
 }) => Promise<unknown>;
@@ -24,7 +28,31 @@ const getSlugBeforeChange = (args: Parameters<typeof slugField>[0]): BeforeChang
   if (!hook) {
     throw new Error("missing beforeChange");
   }
-  return hook as BeforeChangeHook;
+  const localized = args.localized === true;
+  const segments = args.source.split(".");
+  const sourceName = segments.at(-1) ?? args.source;
+  let sourceField: Field = { name: sourceName, type: "text", localized };
+  for (const segment of segments.slice(0, -1).reverse()) {
+    sourceField = {
+      name: segment,
+      type: "group",
+      localized,
+      fields: [sourceField],
+    };
+  }
+
+  return ((hookArgs) =>
+    hook({
+      ...hookArgs,
+      schemaPath: ["slug"],
+      field: slug,
+      collection: { fields: [sourceField, slug] },
+      global: null,
+      req: {
+        ...(hookArgs.req ?? {}),
+        payload: { config: { localization: { locales: ["en", "fr"] } } },
+      },
+    } as never)) as BeforeChangeHook;
 };
 
 const req = {

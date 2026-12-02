@@ -12,6 +12,7 @@ export type SlugifyFieldCustom = {
   slugify?: SlugifyFunction;
   isPayloadSlugField?: true;
   source?: string;
+  slugLocalized?: boolean;
 };
 
 export type SlugFieldArgs = {

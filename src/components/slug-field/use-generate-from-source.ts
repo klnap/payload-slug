@@ -4,6 +4,10 @@ import { toast, useConfig, useDocumentInfo, useForm, useLocale } from "@payloadc
 import { useCallback } from "react";
 
 import { generateSlugFromValue } from "../../fields/generate-slug.js";
+import {
+  type SlugSchemaField,
+  validateSlugSourceLocalization,
+} from "../../fields/validate-slug-source-localization.js";
 import { SLUGIFY_ENDPOINT_PATH } from "../../server/slugify-endpoint.js";
 
 type Args = {
@@ -18,16 +22,21 @@ export type GenerationResult =
   | { status: "success"; slug: string }
   | { status: "empty" }
   | { status: "cancelled" }
-  | { status: "error"; reason: "forbidden" | "invalid" | "network" | "server" };
+  | {
+      status: "error";
+      reason: "configuration" | "forbidden" | "invalid" | "network" | "server";
+    };
 
 export const reportGenerationFailure = (result: GenerationResult): void => {
   if (result.status !== "error") return;
   const message =
-    result.reason === "forbidden"
-      ? "You cannot generate a slug with your current access. Ask an administrator to review your permissions."
-      : result.reason === "invalid"
-        ? "No valid slug could be generated. Check the source value and try again."
-        : "Slug generation is unavailable. Your current slug was kept; try again shortly.";
+    result.reason === "configuration"
+      ? "Slug configuration is invalid. Ensure its source field exists and is localized when required."
+      : result.reason === "forbidden"
+        ? "You cannot generate a slug with your current access. Ask an administrator to review your permissions."
+        : result.reason === "invalid"
+          ? "No valid slug could be generated. Check the source value and try again."
+          : "Slug generation is unavailable. Your current slug was kept; try again shortly.";
   toast.error(message);
 };
 
@@ -40,15 +49,29 @@ export const useGenerateFromSource = ({
   schemaPath,
 }: Args) => {
   const { getData, getDataByPath } = useForm();
-  const { collectionSlug, id } = useDocumentInfo();
+  const { collectionSlug, globalSlug, id } = useDocumentInfo();
   const { code: localeCode } = useLocale();
-  const {
-    config: { routes, serverURL },
-  } = useConfig();
+  const { config: payloadConfig, getEntityConfig } = useConfig();
+  const { routes, serverURL } = payloadConfig;
+  const localizationEnabled = Boolean(payloadConfig.localization);
   const isSlugLocalized = slugLocalized === true || fieldLocalized === true;
 
   return useCallback(
     async (signal?: AbortSignal): Promise<GenerationResult> => {
+      const entityConfig = collectionSlug
+        ? getEntityConfig({ collectionSlug })
+        : globalSlug
+          ? getEntityConfig({ globalSlug })
+          : null;
+      const configurationError = validateSlugSourceLocalization({
+        fields: (entityConfig?.fields ?? []) as SlugSchemaField[],
+        localizationEnabled,
+        slugLocalized,
+        slugPath: schemaPath ?? "",
+        source,
+      });
+      if (configurationError) return { status: "error", reason: "configuration" };
+
       let timedOut = false;
       let timeout: ReturnType<typeof setTimeout> | undefined;
       let controller: AbortController | undefined;
@@ -132,14 +155,18 @@ export const useGenerateFromSource = ({
     [
       source,
       collectionSlug,
+      globalSlug,
       id,
       getData,
       getDataByPath,
+      getEntityConfig,
       isSlugLocalized,
       localeCode,
+      localizationEnabled,
       schemaPath,
       routes.api,
       serverURL,
+      slugLocalized,
       usesCustomSlugify,
     ],
   );
