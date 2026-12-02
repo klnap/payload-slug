@@ -8,13 +8,11 @@ Per-locale persisted modes, live preview, custom slugification, and stable Auto 
 
 ## Installation
 
-```sh
+```bash
 bun add @klnap/payload-slug
 # or
 npm install @klnap/payload-slug
 ```
-
-Bun is for development; npm is supported.
 
 ## Usage
 

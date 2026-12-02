@@ -96,49 +96,99 @@ type Inventory = {
 const root = resolve(import.meta.dir, "..");
 const dayMs = 24 * 60 * 60 * 1000;
 const highSeverity = "high";
+const approvedPolicy030 = {
+  sourceVersion: "0.2.10",
+  approvedAt: "2026-12-02T22:52:58Z",
+  expiresAt: "2026-12-16T22:52:58Z",
+  changeset: {
+    path: ".changeset/localized-slug-source.md",
+    sha256: "0ee897f4b9cf301d4ed67446d0f0a8a928097a47ff61668b3b429cd05b6595c9",
+    package: "@klnap/payload-slug",
+    bump: "minor",
+    proposedVersion: "0.3.0",
+  },
+  auditBaseline: {
+    path: "security/audit-results/0.3.0-bun-audit.json",
+    rawStderrPath: "security/audit-results/0.3.0-bun-audit.stderr",
+    rawExitCodePath: "security/audit-results/0.3.0-bun-audit.exit-code",
+    command: "bun audit --json",
+    exitCode: 1,
+    uniqueAdvisories: 26,
+    high: 21,
+    moderate: 5,
+    rawReportSha256: "cd03fcb8d4b854be4266b3e0917d9737131e089b98fd78297bd5307cd04ae773",
+    inventorySha256: "bd5182cebf28c5bb391b997ece8d93c007b30cf4fa5b0caa2cde946863db7181",
+    lockSha256: "a4c68852ae1f7313b6ba3a9adf284493ed801662623143586c30e5289b6f89a4",
+    compareAllFindingsExactly: true,
+  },
+  consumerEvidence: {
+    minimal: {
+      manifestSha256: "9ddabab76dc94a409014a7531c2e43d6233fa489f8221588e901b59c7c550c8e",
+      lockSha256: "510f4907035aa14478697a55dc5b66e256bb97c053ba5931fc5a26abb669f63c",
+      auditSha256: "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+      expectedExitCode: 0,
+      expectedFindings: [] as string[],
+    },
+    payloadLexical: {
+      manifestSha256: "0cc6781e3e0ff89f3ada4e390c59377f5416b9fbd85f773310ce961aadf8bb69",
+      lockSha256: "d90d91dfdf0db865b093dae0187fe52919594413367a014ed3b65c9f31ab068f",
+      auditSha256: "25918c3ba10b5f0f6fadda5e6bfde85307cc6a1317bd91e74896372503e8ab3a",
+      expectedExitCode: 1,
+      expectedFindings: ["GHSA-834v-8h66-3h79", "GHSA-c8p4-j97h-3vg8"],
+    },
+  },
+  exposureSha256: "3dd447407b947e13f9d6d4110a36fcd94ec2ffd579c573c9fe5df393ccaf9048",
+} as const;
 const approvedPolicies = {
-  "0.3.0": {
-    sourceVersion: "0.2.10",
-    approvedAt: "2026-12-02T22:52:58Z",
-    expiresAt: "2026-12-16T22:52:58Z",
+  "0.3.0": approvedPolicy030,
+  "0.3.1": {
+    ...approvedPolicy030,
+    sourceVersion: "0.3.0",
+    approvedAt: "2026-12-02T23:42:01Z",
     changeset: {
-      path: ".changeset/localized-slug-source.md",
-      sha256: "0ee897f4b9cf301d4ed67446d0f0a8a928097a47ff61668b3b429cd05b6595c9",
+      path: ".changeset/brown-ducks-install.md",
+      sha256: "c2a3c0ab171b4e52c58cc00d9afcb09b873cad101158b9ce3b19bab3896521e0",
       package: "@klnap/payload-slug",
-      bump: "minor",
-      proposedVersion: "0.3.0",
+      bump: "patch",
+      proposedVersion: "0.3.1",
     },
     auditBaseline: {
-      path: "security/audit-results/0.3.0-bun-audit.json",
-      rawStderrPath: "security/audit-results/0.3.0-bun-audit.stderr",
-      rawExitCodePath: "security/audit-results/0.3.0-bun-audit.exit-code",
-      command: "bun audit --json",
-      exitCode: 1,
-      uniqueAdvisories: 26,
-      high: 21,
-      moderate: 5,
-      rawReportSha256: "cd03fcb8d4b854be4266b3e0917d9737131e089b98fd78297bd5307cd04ae773",
-      inventorySha256: "bd5182cebf28c5bb391b997ece8d93c007b30cf4fa5b0caa2cde946863db7181",
-      lockSha256: "a4c68852ae1f7313b6ba3a9adf284493ed801662623143586c30e5289b6f89a4",
-      compareAllFindingsExactly: true,
+      ...approvedPolicy030.auditBaseline,
+      path: "security/audit-results/0.3.1-bun-audit.json",
+      rawStderrPath: "security/audit-results/0.3.1-bun-audit.stderr",
+      rawExitCodePath: "security/audit-results/0.3.1-bun-audit.exit-code",
     },
     consumerEvidence: {
       minimal: {
-        manifestSha256: "9ddabab76dc94a409014a7531c2e43d6233fa489f8221588e901b59c7c550c8e",
-        lockSha256: "510f4907035aa14478697a55dc5b66e256bb97c053ba5931fc5a26abb669f63c",
+        manifestPath: "security/audit-results/0.3.1-consumer-minimal.package.json",
+        manifestSha256: "d024ee682ab10c0a226c31ad8626eec4bc5647f369e85b9b1497ae2869f26582",
+        lockPath: "security/audit-results/0.3.1-consumer-minimal.bun.lock",
+        lockSha256: "61832ffbf89ffcfc4b473cceeb8daa1795baccc4bbf6b19c2f28a662248d1acb",
+        auditPath: "security/audit-results/0.3.1-consumer-minimal.json",
         auditSha256: "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+        stderrPath: "security/audit-results/0.3.1-consumer-minimal.stderr",
+        exitCodePath: "security/audit-results/0.3.1-consumer-minimal.exit-code",
         expectedExitCode: 0,
         expectedFindings: [] as string[],
       },
       payloadLexical: {
-        manifestSha256: "0cc6781e3e0ff89f3ada4e390c59377f5416b9fbd85f773310ce961aadf8bb69",
-        lockSha256: "d90d91dfdf0db865b093dae0187fe52919594413367a014ed3b65c9f31ab068f",
+        manifestPath: "security/audit-results/0.3.1-consumer-lexical.package.json",
+        manifestSha256: "9e42b3e915b8a588fe79e5f304152868d9b4bd5d6546b52163124e136c10fb6e",
+        lockPath: "security/audit-results/0.3.1-consumer-lexical.bun.lock",
+        lockSha256: "4f5b0bd700e0ddbf9eacf8552f9882249303371b0140fcacc42b0dfd1d56c9c2",
+        auditPath: "security/audit-results/0.3.1-consumer-lexical.json",
         auditSha256: "25918c3ba10b5f0f6fadda5e6bfde85307cc6a1317bd91e74896372503e8ab3a",
+        stderrPath: "security/audit-results/0.3.1-consumer-lexical.stderr",
+        exitCodePath: "security/audit-results/0.3.1-consumer-lexical.exit-code",
         expectedExitCode: 1,
         expectedFindings: ["GHSA-834v-8h66-3h79", "GHSA-c8p4-j97h-3vg8"],
+        graph: [
+          "@payloadcms/richtext-lexical@3.94.1",
+          "@lexical/headless@0.50.0",
+          "happy-dom@20.14.6",
+        ],
       },
     },
-    exposureSha256: "3dd447407b947e13f9d6d4110a36fcd94ec2ffd579c573c9fe5df393ccaf9048",
   },
 } as const;
 const ghsaPattern =
@@ -255,7 +305,6 @@ export const validateSecurityException = (args: {
     ![exception.sourceVersion, exception.releaseVersion].includes(packageManifest.version) ||
     !policy ||
     exception.sourceVersion !== policy.sourceVersion ||
-    exception.releaseVersion !== "0.3.0" ||
     exception.approvedAt !== policy.approvedAt ||
     exception.expiresAt !== policy.expiresAt ||
     stableStringify(exception.changeset) !==
@@ -288,13 +337,11 @@ export const validateSecurityException = (args: {
     if (
       !changeset ||
       sha256(changeset) !== exception.changeset.sha256 ||
-      exception.changeset.path !== ".changeset/localized-slug-source.md" ||
       exception.changeset.package !== exception.package ||
-      exception.changeset.bump !== "minor" ||
       exception.changeset.proposedVersion !== exception.releaseVersion ||
-      !changeset.includes(`"${exception.package}": minor`)
+      !changeset.includes(`"${exception.package}": ${exception.changeset.bump}`)
     ) {
-      throw new Error("The approved minor Changeset is absent or has changed");
+      throw new Error("The approved Changeset is absent or has changed");
     }
   } else if (packageManifest.version === exception.releaseVersion) {
     if (changeset || !changelogText.includes(`## ${exception.releaseVersion}`)) {
@@ -463,9 +510,18 @@ export const validateSecurityException = (args: {
     if (
       !expected ||
       !approvedEvidence ||
+      ("manifestPath" in approvedEvidence &&
+        expected.manifestPath !== approvedEvidence.manifestPath) ||
       expected.manifestSha256 !== approvedEvidence.manifestSha256 ||
+      ("lockPath" in approvedEvidence && expected.lockPath !== approvedEvidence.lockPath) ||
       expected.lockSha256 !== approvedEvidence.lockSha256 ||
+      ("auditPath" in approvedEvidence && expected.auditPath !== approvedEvidence.auditPath) ||
       expected.auditSha256 !== approvedEvidence.auditSha256 ||
+      ("stderrPath" in approvedEvidence && expected.stderrPath !== approvedEvidence.stderrPath) ||
+      ("exitCodePath" in approvedEvidence &&
+        expected.exitCodePath !== approvedEvidence.exitCodePath) ||
+      ("graph" in approvedEvidence &&
+        stableStringify(expected.graph) !== stableStringify(approvedEvidence.graph)) ||
       expected.expectedExitCode !== approvedEvidence.expectedExitCode ||
       stableStringify(expected.expectedFindings) !==
         stableStringify(approvedEvidence.expectedFindings) ||
@@ -528,8 +584,8 @@ export const validateSecurityException = (args: {
 };
 
 const run = (): void => {
-  const exceptionPath = resolve(root, "security/exceptions/0.3.0.json");
-  if (!existsSync(exceptionPath)) {
+  const activeRelease = process.env.SECURITY_EXCEPTION_RELEASE;
+  if (!activeRelease) {
     const audit = spawnSync("bun", ["audit", "--audit-level=high"], {
       cwd: root,
       encoding: "utf8",
@@ -543,6 +599,13 @@ const run = (): void => {
       "The standard high-severity security audit passed; no release exception is active.",
     );
     return;
+  }
+  if (!Object.hasOwn(approvedPolicies, activeRelease)) {
+    throw new Error("No release-scoped security exception is approved for this workflow release");
+  }
+  const exceptionPath = resolve(root, `security/exceptions/${activeRelease}.json`);
+  if (!existsSync(exceptionPath)) {
+    throw new Error("The approved release-scoped security exception record is missing");
   }
 
   const exception = readJSON<SecurityException>(exceptionPath);
