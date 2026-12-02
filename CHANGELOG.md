@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.10
+
+### Patch Changes
+
+- 2e712c6: Fix slug live preview updates, nested slug preservation, Auto input normalization, locale-aware custom slugification, and asynchronous preview failures. Draft placeholders are now limited to draft creates.
+
 ## 0.2.9
 
 ### Patch Changes
