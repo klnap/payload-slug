@@ -10,3 +10,10 @@ coverage/
 
 # Local Claude Code settings
 .claude/
+.dist-development/
+example/**/node_modules/
+example/**/.next/
+example/**/data/
+example/**/.env
+example/**/.env.local
+!example/**/.env.example

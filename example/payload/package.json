@@ -1,0 +1,29 @@
+{
+  "name": "payload-slug-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev --turbopack --hostname 127.0.0.1 --port ${SLUG_PORT:-4200}",
+    "importmap": "PAYLOAD_CONFIG_PATH=src/payload.config.ts payload generate:importmap",
+    "types": "PAYLOAD_CONFIG_PATH=src/payload.config.ts payload generate:types",
+    "seed": "bun scripts/seed.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@klnap/payload-slug": "workspace:*",
+    "@payloadcms/db-sqlite": "3.94.1",
+    "@payloadcms/next": "3.94.1",
+    "@payloadcms/richtext-lexical": "3.94.1",
+    "graphql": "16.15.0",
+    "payload": "3.94.1",
+    "next": "16.4.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.0.0",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "typescript": "7.0.2"
+  }
+}
