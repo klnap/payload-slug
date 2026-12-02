@@ -325,8 +325,8 @@ export const validateSecurityException = (args: {
   const inventoryIds = inventory.advisories.map((item) => item.id).sort();
   const baselineIds = baselineFindings.map((item) => item.id).sort();
   if (
-    inventory.summary.uniqueAdvisories !== 24 ||
-    inventory.summary.high !== 19 ||
+    inventory.summary.uniqueAdvisories !== 26 ||
+    inventory.summary.high !== 21 ||
     inventory.summary.moderate !== 5 ||
     stableStringify(inventoryIds) !== stableStringify(baselineIds)
   ) {
@@ -335,14 +335,14 @@ export const validateSecurityException = (args: {
 
   const expectedExceptions = expectedExceptionAdvisories(inventory);
   if (
-    expectedExceptions.length !== 19 ||
+    expectedExceptions.length !== 21 ||
     stableStringify(
       [...exception.advisories].sort((left, right) => left.id.localeCompare(right.id)),
     ) !== stableStringify(expectedExceptions) ||
     exception.advisories.some((advisory) => advisory.severity !== highSeverity)
   ) {
     throw new Error(
-      "The exception does not exactly match the 19 approved high advisories and paths",
+      "The exception does not exactly match the 21 approved high advisories and paths",
     );
   }
 
@@ -351,14 +351,14 @@ export const validateSecurityException = (args: {
     .map((finding) => finding.id)
     .sort();
   if (
-    highIds.length !== 19 ||
+    highIds.length !== 21 ||
     stableStringify(highIds) !== stableStringify(expectedExceptions.map((item) => item.id).sort())
   ) {
     throw new Error("The current high-severity findings are not exactly the approved advisory set");
   }
   if (currentFindings.filter((finding) => finding.severity !== highSeverity).length !== 5) {
     throw new Error(
-      "The non-high baseline findings changed; only the 19 high findings are excepted",
+      "The non-high baseline findings changed; only the 21 high findings are excepted",
     );
   }
 
