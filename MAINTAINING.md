@@ -21,6 +21,10 @@ TypeScript inference and errors, ESM imports, the admin export, and a real Paylo
 on the minimum and latest supported Payload 3.x versions. CI also runs the packed runtime smoke test
 on each declared Node.js minimum.
 
+`bun run test:postgres` runs the isolated PostgreSQL integration suite. Set
+`PAYLOAD_TEST_POSTGRES_URL` to a disposable database; the suite uses Payload's schema push and writes
+test documents, so it must not point at application data. CI runs it against PostgreSQL 17.
+
 The project typecheck sets `skipLibCheck` because Payload 3.94.1 transitively includes incompatible
 Next.js and Bun ambient declarations and references the untyped `minimist` package. The isolated
 consumer fixture still checks this package's declarations and public API.
@@ -29,7 +33,9 @@ consumer fixture still checks this package's declarations and public API.
 
 - Preserve the package name, release history, ESM-only exports, CSS side effect, Payload peers, and
   actual tested Node.js range.
-- `dist`, `README.md`, `CHANGELOG.md`, and `LICENSE` are the published file allowlist.
+- `package.json` is the published file allowlist: `dist`, `README.md`, `docs/performance.md`,
+  `example/README.md`, `SECURITY.md`, `CHANGELOG.md`, and `LICENSE`. Keep the consumer smoke test's
+  expected file list synchronized with it.
 - Keep the exact npm registry in `publishConfig`; do not add workspace or local path dependencies.
 - Build output includes JavaScript, declarations, source maps, and the admin stylesheet.
 
@@ -45,16 +51,18 @@ Pull request and CI
 → maintainer approves its workflow run and merges it
 → build, pack, and verify the tarball
 → npm Trusted Publishing
-→ vX.Y.Z tag and GitHub Release
+→ verify npm integrity, provenance, signatures, and dist-tag
+→ create or verify the source-commit tag and immutable GitHub Release
 ```
 
 The release workflow uses Changesets' `select-mode`, `version`, `pack`, and `publish` actions. The
-version job opens the Release PR with a job-scoped `GITHUB_TOKEN`. The unprivileged pack job runs
+version job opens the Release PR with a job-scoped `GITHUB_TOKEN`. The read-only pack job runs
 `bun run check`, packs once, and verifies the publish-plan integrity, package identity, source commit,
-file allowlist, TypeScript consumer, and Payload runtime. The publish job receives npm OIDC
-permission and publishes that same tarball without rebuilding it. Changesets creates the version
-tag; the workflow verifies the tag points to the packed source commit before creating the GitHub
-Release.
+file allowlist, TypeScript consumer, and Payload runtime. The publish job receives npm OIDC permission
+and publishes that same tarball without rebuilding it. A read-only verification job checks npm
+integrity, provenance, signatures, and the dist-tag before a separate `contents: write` job creates or
+verifies the source-commit tag and GitHub Release. A final read-only job verifies the immutable
+release metadata.
 
 Release runs serialize without canceling an active publication. Do not publish a new version for
 repository-only changes or move an existing tag.
@@ -63,10 +71,12 @@ repository-only changes or move an existing tag.
 
 - Build or verification failure: fix the cause, then rerun the workflow on `main`.
 - OIDC failure: verify the npm Trusted Publisher and `npm` environment bindings, then rerun.
-- An npm version already exists: verify its integrity and provenance; never overwrite it.
-- npm succeeds but tag or GitHub Release creation fails: verify the npm package first. Compare the
-  tag target with the source SHA from the pack job. Do not move an existing tag. Create only missing
-  release metadata after confirming the published version came from that commit.
+- An npm version already exists: verify its integrity against the packed artifact and verify
+  provenance; never overwrite it. If Changesets reports no new publication, the workflow stops.
+- npm succeeds but verification or release metadata creation fails: do not republish or create
+  metadata before registry verification passes. The local simulations cover fail-closed conditions,
+  but hosted verification-only retry behavior is not established; keep the run blocked for maintainer
+  review rather than assuming a retry is safe.
 
 After a successful release, verify `npm view @klnap/payload-slug@<version> dist.integrity` and the
 provenance on npm. Do not claim Trusted Publishing works until a successful OIDC publication proves
@@ -88,16 +98,27 @@ strict `verify` and `security` checks, resolved review conversations, and linear
 no required approvals for the solo maintainer and blocks branch deletion and force-pushes. The
 active `v*` tag ruleset blocks updates and deletion.
 
-GitHub Actions keeps read-only default token permissions and can create the Changesets Release PR.
-Full-SHA action pinning, secret-scanning push protection, Dependabot alerts, private vulnerability
-reporting, CodeQL, and immutable releases are enabled. Renovate applies `renovate.json`; it delays
-ordinary updates by three days, pins action digests, and leaves security and runtime dependency
-updates for review.
+GitHub Actions defaults to read-only token permissions and can create the Changesets Release PR.
+Full-SHA action pinning, secret scanning and push protection, private vulnerability reporting,
+CodeQL, and immutable releases are enabled. Dependabot alerts are disabled; Renovate applies
+`renovate.json`, including vulnerability alerts, delays ordinary updates by three days, pins action
+digests, and leaves security and runtime dependency updates for review. The repository currently
+allows all Actions but requires action SHA pinning.
 
-The package also retains its `security` required check, which runs `bun audit` and zizmor. Keep this
-check until the repository's required status checks are deliberately updated.
+The package also retains its `security` required check, which runs
+`bun scripts/security-exception.ts` and zizmor. The current 0.2.10 exception is limited to the exact
+19 high-severity findings, versions,
+and dependency paths in `security/exceptions/0.2.10.json`; the five moderate findings remain outside
+the exception. The check compares the complete live Bun audit result, lockfile paths, retained raw
+report, and advisory inventory before producing IDs for the pull-request dependency review. It fails
+on drift or after the 14-day expiry. Remove the exception immediately when a compatible upstream fix
+is available; without an exception file, the normal high-severity audit runs. Do not copy this
+exception into another release. Keep this check until the repository's required status checks are
+deliberately updated.
 
 ## Extraction history
 
-This repository is standalone. Do not restore monorepo workspace references, local aliases, private
-package dependencies, or host-repository assumptions.
+This remains a standalone release package. The Bun workspace includes the root package so Changesets
+can discover and version it, and the private `example/payload` playground for local integration. Keep
+the example private and out of release plans; do not add workspace or local-path specifiers to the
+published package's dependency fields, or restore host-repository aliases and assumptions.

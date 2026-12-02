@@ -150,7 +150,7 @@ export async function awaitRegistry({
     `npm did not serve ${spec} and its attestations within ${Math.round(deadlineMs / 1000)}s ` +
       `after ${attempt} attempt(s). Last state: ${lastState}. ` +
       `This run already published; do not publish again. Check https://www.npmjs.com/package/${name}, ` +
-      "then re-run the failed verify-release jobs with `gh run rerun <run-id> --failed`.",
+      "then re-run the failed release verification jobs with `gh run rerun <run-id> --failed`.",
   );
 }
 
