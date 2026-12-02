@@ -92,6 +92,13 @@ describe("release-scoped security exception", () => {
     ).toHaveLength(19);
   });
 
+  it("rejects the temporary exception for any other candidate version", () => {
+    process.env.SECURITY_EXCEPTION_RELEASE = "0.2.10";
+    expect(() => validate({ packageManifest: { ...packageManifest, version: "0.2.11" } })).toThrow(
+      "package or release scope does not match the candidate",
+    );
+  });
+
   it("fails closed after the fourteen-day approval window", () => {
     process.env.SECURITY_EXCEPTION_RELEASE = "0.2.10";
     expect(() => validate({ now: new Date("2026-12-16T17:56:24.000Z") })).toThrow(
