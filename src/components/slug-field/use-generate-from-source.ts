@@ -1,6 +1,6 @@
 "use client";
 
-import { useConfig, useDocumentInfo, useForm, useLocale } from "@payloadcms/ui";
+import { toast, useConfig, useDocumentInfo, useForm, useLocale } from "@payloadcms/ui";
 import { useCallback } from "react";
 
 import { generateSlugFromValue } from "../../fields/generate-slug.js";
@@ -14,6 +14,23 @@ type Args = {
   schemaPath?: string;
 };
 
+export type GenerationResult =
+  | { status: "success"; slug: string }
+  | { status: "empty" }
+  | { status: "cancelled" }
+  | { status: "error"; reason: "forbidden" | "invalid" | "network" | "server" };
+
+export const reportGenerationFailure = (result: GenerationResult): void => {
+  if (result.status !== "error") return;
+  const message =
+    result.reason === "forbidden"
+      ? "You cannot generate a slug with your current access. Ask an administrator to review your permissions."
+      : result.reason === "invalid"
+        ? "No valid slug could be generated. Check the source value and try again."
+        : "Slug generation is unavailable. Your current slug was kept; try again shortly.";
+  toast.error(message);
+};
+
 /** Returns a function that slugifies the current `source` value in the admin form. */
 export const useGenerateFromSource = ({
   source,
@@ -23,52 +40,107 @@ export const useGenerateFromSource = ({
   schemaPath,
 }: Args) => {
   const { getData, getDataByPath } = useForm();
-  const { collectionSlug } = useDocumentInfo();
+  const { collectionSlug, id } = useDocumentInfo();
   const { code: localeCode } = useLocale();
   const {
     config: { routes, serverURL },
   } = useConfig();
   const isSlugLocalized = slugLocalized === true || fieldLocalized === true;
 
-  return useCallback(async (): Promise<string | undefined> => {
-    const valueToSlugify = getDataByPath(source);
+  return useCallback(
+    async (signal?: AbortSignal): Promise<GenerationResult> => {
+      let timedOut = false;
+      let timeout: ReturnType<typeof setTimeout> | undefined;
+      let controller: AbortController | undefined;
+      let abortFromCaller: (() => void) | undefined;
+      try {
+        const valueToSlugify = getDataByPath(source);
 
-    if (usesCustomSlugify) {
-      if (!collectionSlug || !schemaPath) {
-        return undefined;
+        if (usesCustomSlugify) {
+          if (!collectionSlug || !schemaPath) {
+            return { status: "empty" };
+          }
+
+          controller = new AbortController();
+          abortFromCaller = () => controller?.abort();
+          if (signal?.aborted) return { status: "cancelled" };
+          signal?.addEventListener("abort", abortFromCaller, { once: true });
+          timeout = setTimeout(() => {
+            timedOut = true;
+            controller?.abort();
+          }, 15_000);
+
+          const response = await fetch(`${serverURL ?? ""}${routes.api}${SLUGIFY_ENDPOINT_PATH}`, {
+            method: "POST",
+            credentials: "include",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              collection: collectionSlug,
+              id,
+              fieldPath: schemaPath,
+              valueToSlugify,
+              data: getData(),
+              locale: localeCode,
+              "fallback-locale": null,
+            }),
+            signal: controller.signal,
+          });
+          if (!response.ok) {
+            return {
+              status: "error",
+              reason:
+                response.status === 401 || response.status === 403
+                  ? "forbidden"
+                  : response.status === 400
+                    ? "invalid"
+                    : "server",
+            };
+          }
+          let responseBody: unknown;
+          try {
+            responseBody = await response.json();
+          } catch {
+            return { status: "error", reason: "server" };
+          }
+          if (!responseBody || typeof responseBody !== "object" || Array.isArray(responseBody)) {
+            return { status: "error", reason: "server" };
+          }
+          const result = (responseBody as { slug?: unknown }).slug;
+          if (result !== undefined && typeof result !== "string") {
+            return { status: "error", reason: "server" };
+          }
+
+          return typeof result === "string" && result
+            ? { status: "success", slug: result }
+            : { status: "empty" };
+        }
+
+        const slug = generateSlugFromValue(valueToSlugify, {
+          localized: isSlugLocalized,
+          locale: localeCode,
+        });
+        return slug ? { status: "success", slug } : { status: "empty" };
+      } catch {
+        return signal?.aborted
+          ? { status: "cancelled" }
+          : { status: "error", reason: timedOut ? "server" : "network" };
+      } finally {
+        if (timeout !== undefined) clearTimeout(timeout);
+        if (abortFromCaller) signal?.removeEventListener("abort", abortFromCaller);
       }
-
-      const response = await fetch(`${serverURL ?? ""}${routes.api}${SLUGIFY_ENDPOINT_PATH}`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          collection: collectionSlug,
-          fieldPath: schemaPath,
-          valueToSlugify,
-          data: getData(),
-        }),
-      });
-      if (!response.ok) return undefined;
-      const { slug: result } = (await response.json()) as { slug?: unknown };
-
-      return typeof result === "string" ? result : undefined;
-    }
-
-    return generateSlugFromValue(valueToSlugify, {
-      localized: isSlugLocalized,
-      locale: localeCode,
-    });
-  }, [
-    source,
-    collectionSlug,
-    getData,
-    getDataByPath,
-    isSlugLocalized,
-    localeCode,
-    schemaPath,
-    routes.api,
-    serverURL,
-    usesCustomSlugify,
-  ]);
+    },
+    [
+      source,
+      collectionSlug,
+      id,
+      getData,
+      getDataByPath,
+      isSlugLocalized,
+      localeCode,
+      schemaPath,
+      routes.api,
+      serverURL,
+      usesCustomSlugify,
+    ],
+  );
 };

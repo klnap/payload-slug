@@ -13,6 +13,7 @@
       "!**/dist",
       "!**/coverage",
       "!**/bun.lock",
+      "!security/audit-results",
       "!**/.changeset/*.md"
     ]
   },
@@ -28,6 +29,13 @@
       "semicolons": "always"
     }
   },
+  "overrides": [
+    {
+      "includes": ["example/payload/src/payload-types.ts"],
+      "formatter": { "enabled": false },
+      "linter": { "enabled": false }
+    }
+  ],
   "linter": {
     "enabled": true,
     "rules": {

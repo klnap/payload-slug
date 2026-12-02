@@ -41,6 +41,9 @@
   "files": [
     "dist",
     "README.md",
+    "docs/performance.md",
+    "example/README.md",
+    "SECURITY.md",
     "CHANGELOG.md",
     "LICENSE"
   ],
@@ -48,15 +51,19 @@
     "build": "rm -rf dist && tsc -p tsconfig.build.json && mkdir -p dist/styles && cp src/styles/*.css dist/styles/ && sed -i \"/\\.css.;/d\" dist/components/slug-field/slug-field.d.ts",
     "typecheck": "tsc -p tsconfig.json",
     "test": "bun test",
+    "test:postgres": "node -e \"if (!process.env.PAYLOAD_TEST_POSTGRES_URL) { console.error('PAYLOAD_TEST_POSTGRES_URL is required'); process.exit(1) }\" && bun test tests/postgres.integration.test.ts",
     "lint": "biome lint .",
     "format": "biome format .",
     "format:write": "biome format --write .",
-    "knip": "knip",
+    "knip": "bun run build && PAYLOAD_SECRET=knip-static-analysis knip",
     "verify:package": "publint --strict && attw --profile esm-only --pack .",
-    "check": "bun run format && bun run lint && bun run typecheck && bun run knip && bun test && bun run build && bun run verify:package",
+    "check": "bun run format && bun run lint && bun run typecheck && bun run knip && bun test && bun run verify:package",
     "changeset": "changeset",
     "changeset:version": "changeset version",
-    "changeset:version-check": "bun run changeset:version && bun run check"
+    "changeset:version-check": "bun run changeset:version && bun run check",
+    "dev": "bun scripts/dev.ts",
+    "dev:package": "bun scripts/watch.ts",
+    "seed": "cd example/payload && bun run seed"
   },
   "peerDependencies": {
     "@payloadcms/ui": ">=3.94.1 <4",
@@ -71,12 +78,15 @@
     "@arethetypeswrong/cli": "0.18.5",
     "@biomejs/biome": "2.6.8",
     "@changesets/cli": "3.0.3",
+    "@payloadcms/db-postgres": "3.94.1",
     "@payloadcms/db-sqlite": "3.94.1",
+    "@payloadcms/next": "3.94.1",
     "@payloadcms/ui": "3.94.1",
     "@types/bun": "1.4.5",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "knip": "6.48.0",
+    "graphql": "16.15.0",
     "npm": "12.2.3",
     "payload": "3.94.1",
     "publint": "0.3.25",
@@ -90,5 +100,9 @@
   "publishConfig": {
     "access": "public",
     "registry": "https://registry.npmjs.org/"
-  }
+  },
+  "workspaces": [
+    ".",
+    "example/payload"
+  ]
 }

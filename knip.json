@@ -1,6 +1,18 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": ["src/exports/index.ts", "src/exports/admin/SlugField.ts"],
-  "project": ["src/**/*.{ts,tsx}"],
-  "ignoreDependencies": ["npm"]
+  "workspaces": {
+    ".": {
+      "entry": [
+        "src/exports/index.ts",
+        "src/exports/admin/SlugField.ts",
+        "scripts/build-dev.ts",
+        "scripts/benchmark-slug.ts"
+      ],
+      "project": ["src/**/*.{ts,tsx}", "tests/**/*.{ts,tsx}", "scripts/**/*.{ts,tsx,mjs}"],
+      "ignoreDependencies": ["npm"]
+    },
+    "example/payload": {
+      "project": ["src/**/*.{ts,tsx}", "scripts/**/*.ts"]
+    }
+  }
 }

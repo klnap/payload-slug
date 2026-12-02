@@ -18,6 +18,8 @@ npm pack --ignore-scripts
 scripts/consumer-smoke.sh klnap-payload-slug-<version>.tgz
 ```
 
+The smoke test verifies the exact packed file allowlist, public TypeScript API, ESM exports, and a real Payload/SQLite create operation.
+
 Tests include a Payload integration test against a temporary SQLite database. Behavior changes need a test.
 
 ## Changes

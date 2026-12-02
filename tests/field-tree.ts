@@ -28,7 +28,7 @@ export const collectFields = (field: Field): Field[] => {
   return result;
 };
 
-export const fieldHasForcedLayoutAdmin = (field: Field): boolean => {
+const fieldHasForcedLayoutAdmin = (field: Field): boolean => {
   const admin = field.admin;
   if (!admin || typeof admin !== "object") return false;
 

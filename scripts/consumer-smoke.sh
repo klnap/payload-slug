@@ -42,6 +42,9 @@ const expectedFiles = [
   "package/CHANGELOG.md",
   "package/LICENSE",
   "package/README.md",
+  "package/SECURITY.md",
+  "package/docs/performance.md",
+  "package/example/README.md",
   "package/package.json",
   ...distFiles,
 ].sort();
