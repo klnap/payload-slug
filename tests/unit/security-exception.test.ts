@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { validateSecurityException } from "../../scripts/security-exception.js";
@@ -9,6 +9,12 @@ const exception = JSON.parse(readFileSync(resolve(root, "security/exceptions/0.3
 const exception031 = JSON.parse(
   readFileSync(resolve(root, "security/exceptions/0.3.1.json"), "utf8"),
 );
+const changeset031 = `---
+"@klnap/payload-slug": patch
+---
+
+Correct the installation guidance to list Bun and npm as supported package managers.
+`;
 const inventory = JSON.parse(
   readFileSync(resolve(root, "artifacts/dependency-advisories-0.2.9.json"), "utf8"),
 );
@@ -48,13 +54,6 @@ const consumerEvidence = {
   payloadLexical: readConsumerEvidence(exception, "payloadLexical"),
 };
 const packageManifest = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8"));
-const changesetPath = resolve(root, ".changeset/localized-slug-source.md");
-let changesetText: string | undefined;
-try {
-  changesetText = readFileSync(changesetPath, "utf8");
-} catch (error) {
-  if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-}
 const changelogText = readFileSync(resolve(root, "CHANGELOG.md"), "utf8");
 const previousRelease = process.env.SECURITY_EXCEPTION_RELEASE;
 
@@ -70,14 +69,24 @@ const validate = (
     changelogText?: string;
     consumerEvidence?: typeof consumerEvidence;
   } = {},
-) =>
-  validateSecurityException({
+) => {
+  const activeException = overrides.exception ?? exception;
+  const activeChangesetPath = resolve(root, activeException.changeset.path);
+  const activeChangeset = existsSync(activeChangesetPath)
+    ? readFileSync(activeChangesetPath, "utf8")
+    : undefined;
+  const activePackageManifest = overrides.packageManifest ?? {
+    ...packageManifest,
+    version: activeChangeset ? activeException.sourceVersion : activeException.releaseVersion,
+  };
+
+  return validateSecurityException({
     now: overrides.now ?? new Date("2026-12-02T23:00:00.000Z"),
-    packageManifest: overrides.packageManifest ?? packageManifest,
+    packageManifest: activePackageManifest,
     changesetText:
-      overrides.changesetText === null ? undefined : (overrides.changesetText ?? changesetText),
+      overrides.changesetText === null ? undefined : (overrides.changesetText ?? activeChangeset),
     changelogText: overrides.changelogText ?? changelogText,
-    exception: overrides.exception ?? exception,
+    exception: activeException,
     inventory,
     baselineRaw,
     currentRaw: overrides.currentRaw ?? baselineRaw,
@@ -86,15 +95,12 @@ const validate = (
     inventoryRaw,
     lockRaw: overrides.lockRaw ?? lockRaw,
     currentReport: overrides.currentReport ?? baseline,
-    consumerEvidence:
-      overrides.consumerEvidence ??
-      (overrides.exception
-        ? {
-            minimal: readConsumerEvidence(overrides.exception, "minimal"),
-            payloadLexical: readConsumerEvidence(overrides.exception, "payloadLexical"),
-          }
-        : consumerEvidence),
+    consumerEvidence: overrides.consumerEvidence ?? {
+      minimal: readConsumerEvidence(activeException, "minimal"),
+      payloadLexical: readConsumerEvidence(activeException, "payloadLexical"),
+    },
   });
+};
 
 afterEach(() => {
   if (previousRelease === undefined) delete process.env.SECURITY_EXCEPTION_RELEASE;
@@ -124,12 +130,12 @@ describe("release-scoped security exception", () => {
 
   it("accepts the separately authorized 0.3.1 exception only for its exact patch Changeset", () => {
     process.env.SECURITY_EXCEPTION_RELEASE = "0.3.1";
-    const changeset = readFileSync(resolve(root, ".changeset/brown-ducks-install.md"), "utf8");
     expect(
       validate({
         now: new Date("2026-12-03T00:00:00.000Z"),
         exception: exception031,
-        changesetText: changeset,
+        packageManifest: { ...packageManifest, version: "0.3.0" },
+        changesetText: changeset031,
       }),
     ).toHaveLength(21);
     expect(exception031.sourceVersion).toBe("0.3.0");
