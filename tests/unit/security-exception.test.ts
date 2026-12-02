@@ -99,6 +99,17 @@ describe("release-scoped security exception", () => {
     );
   });
 
+  it("rejects a versioned release without its changelog heading", () => {
+    process.env.SECURITY_EXCEPTION_RELEASE = "0.2.10";
+    expect(() =>
+      validate({
+        packageManifest: { ...packageManifest, version: "0.2.10" },
+        changesetText: null,
+        changelogText: "# Changelog\n\n## 0.2.9\n",
+      }),
+    ).toThrow("versioned release does not match the consumed Changeset");
+  });
+
   it("fails closed after the fourteen-day approval window", () => {
     process.env.SECURITY_EXCEPTION_RELEASE = "0.2.10";
     expect(() => validate({ now: new Date("2026-12-16T17:56:24.000Z") })).toThrow(
