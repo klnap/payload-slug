@@ -10,6 +10,10 @@ import {
   type SanitizedConfig,
   UnauthorizedError,
 } from "payload";
+import {
+  type SlugSchemaField,
+  validateSlugSourceLocalization,
+} from "../fields/validate-slug-source-localization.js";
 
 class InvalidSlugifyRequestError extends Error {}
 class SlugifyCallbackError extends Error {}
@@ -194,6 +198,17 @@ export const handleSlugifyServerFunction = async (
     }
   }
   await checkFieldReadAccess(source);
+  if (
+    validateSlugSourceLocalization({
+      fields: collectionConfig.fields as SlugSchemaField[],
+      localizationEnabled: Boolean(config.localization),
+      slugLocalized: resolved.field.custom?.slugLocalized === true,
+      slugPath: configuredFieldPath,
+      source,
+    })
+  ) {
+    throw new InvalidSlugifyRequestError();
+  }
   try {
     return await customSlugify({ valueToSlugify, data, req: req as never });
   } catch {

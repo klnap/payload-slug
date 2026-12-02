@@ -52,8 +52,30 @@ type SecurityException = {
     lockSha256: string;
     compareAllFindingsExactly: boolean;
   };
+  consumerEvidence: Record<
+    "minimal" | "payloadLexical",
+    {
+      manifestPath: string;
+      manifestSha256: string;
+      lockPath: string;
+      lockSha256: string;
+      auditPath: string;
+      auditSha256: string;
+      stderrPath: string;
+      exitCodePath: string;
+      expectedExitCode: number;
+      expectedFindings: string[];
+      graph?: string[];
+    }
+  >;
+  exposure: { releaseTool: string; happyDom: string };
   advisories: ExceptionAdvisory[];
 };
+
+type ConsumerEvidence = Record<
+  "minimal" | "payloadLexical",
+  { manifestRaw: string; lockRaw: string; auditRaw: string; stderr: string; exitCode: string }
+>;
 
 type Inventory = {
   scanner: { bunVersion: string };
@@ -74,6 +96,51 @@ type Inventory = {
 const root = resolve(import.meta.dir, "..");
 const dayMs = 24 * 60 * 60 * 1000;
 const highSeverity = "high";
+const approvedPolicies = {
+  "0.3.0": {
+    sourceVersion: "0.2.10",
+    approvedAt: "2026-12-02T22:52:58Z",
+    expiresAt: "2026-12-16T22:52:58Z",
+    changeset: {
+      path: ".changeset/localized-slug-source.md",
+      sha256: "0ee897f4b9cf301d4ed67446d0f0a8a928097a47ff61668b3b429cd05b6595c9",
+      package: "@klnap/payload-slug",
+      bump: "minor",
+      proposedVersion: "0.3.0",
+    },
+    auditBaseline: {
+      path: "security/audit-results/0.3.0-bun-audit.json",
+      rawStderrPath: "security/audit-results/0.3.0-bun-audit.stderr",
+      rawExitCodePath: "security/audit-results/0.3.0-bun-audit.exit-code",
+      command: "bun audit --json",
+      exitCode: 1,
+      uniqueAdvisories: 26,
+      high: 21,
+      moderate: 5,
+      rawReportSha256: "cd03fcb8d4b854be4266b3e0917d9737131e089b98fd78297bd5307cd04ae773",
+      inventorySha256: "bd5182cebf28c5bb391b997ece8d93c007b30cf4fa5b0caa2cde946863db7181",
+      lockSha256: "a4c68852ae1f7313b6ba3a9adf284493ed801662623143586c30e5289b6f89a4",
+      compareAllFindingsExactly: true,
+    },
+    consumerEvidence: {
+      minimal: {
+        manifestSha256: "9ddabab76dc94a409014a7531c2e43d6233fa489f8221588e901b59c7c550c8e",
+        lockSha256: "510f4907035aa14478697a55dc5b66e256bb97c053ba5931fc5a26abb669f63c",
+        auditSha256: "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+        expectedExitCode: 0,
+        expectedFindings: [] as string[],
+      },
+      payloadLexical: {
+        manifestSha256: "0cc6781e3e0ff89f3ada4e390c59377f5416b9fbd85f773310ce961aadf8bb69",
+        lockSha256: "d90d91dfdf0db865b093dae0187fe52919594413367a014ed3b65c9f31ab068f",
+        auditSha256: "25918c3ba10b5f0f6fadda5e6bfde85307cc6a1317bd91e74896372503e8ab3a",
+        expectedExitCode: 1,
+        expectedFindings: ["GHSA-834v-8h66-3h79", "GHSA-c8p4-j97h-3vg8"],
+      },
+    },
+    exposureSha256: "3dd447407b947e13f9d6d4110a36fcd94ec2ffd579c573c9fe5df393ccaf9048",
+  },
+} as const;
 const ghsaPattern =
   /^GHSA-[23456789CFGHJMPQRVWX]{4}-[23456789CFGHJMPQRVWX]{4}-[23456789CFGHJMPQRVWX]{4}$/iu;
 
@@ -160,6 +227,7 @@ export const validateSecurityException = (args: {
   inventoryRaw: string;
   lockRaw: string;
   currentReport: Record<string, unknown>;
+  consumerEvidence: ConsumerEvidence;
 }): string[] => {
   const {
     now,
@@ -174,7 +242,9 @@ export const validateSecurityException = (args: {
     rawExitCode,
     inventoryRaw,
     lockRaw,
+    consumerEvidence,
   } = args;
+  const policy = approvedPolicies[exception.releaseVersion as keyof typeof approvedPolicies];
   if (process.env.SECURITY_EXCEPTION_RELEASE !== exception.releaseVersion) {
     throw new Error("The security exception is not enabled for this workflow release");
   }
@@ -183,7 +253,15 @@ export const validateSecurityException = (args: {
     exception.package !== "@klnap/payload-slug" ||
     packageManifest.name !== exception.package ||
     ![exception.sourceVersion, exception.releaseVersion].includes(packageManifest.version) ||
-    exception.releaseVersion !== "0.2.10"
+    !policy ||
+    exception.sourceVersion !== policy.sourceVersion ||
+    exception.releaseVersion !== "0.3.0" ||
+    exception.approvedAt !== policy.approvedAt ||
+    exception.expiresAt !== policy.expiresAt ||
+    stableStringify(exception.changeset) !==
+      stableStringify({ ...policy.changeset, package: exception.package }) ||
+    stableStringify(exception.auditBaseline) !== stableStringify(policy.auditBaseline) ||
+    sha256(stableStringify(exception.exposure)) !== policy.exposureSha256
   ) {
     throw new Error("The exception package or release scope does not match the candidate");
   }
@@ -210,13 +288,13 @@ export const validateSecurityException = (args: {
     if (
       !changeset ||
       sha256(changeset) !== exception.changeset.sha256 ||
-      exception.changeset.path !== ".changeset/clear-slugs-preview.md" ||
+      exception.changeset.path !== ".changeset/localized-slug-source.md" ||
       exception.changeset.package !== exception.package ||
-      exception.changeset.bump !== "patch" ||
+      exception.changeset.bump !== "minor" ||
       exception.changeset.proposedVersion !== exception.releaseVersion ||
-      !changeset.includes(`"${exception.package}": patch`)
+      !changeset.includes(`"${exception.package}": minor`)
     ) {
-      throw new Error("The approved patch Changeset is absent or has changed");
+      throw new Error("The approved minor Changeset is absent or has changed");
     }
   } else if (packageManifest.version === exception.releaseVersion) {
     if (changeset || !changelogText.includes(`## ${exception.releaseVersion}`)) {
@@ -230,6 +308,9 @@ export const validateSecurityException = (args: {
   if (
     exception.auditBaseline.command !== "bun audit --json" ||
     exception.auditBaseline.exitCode !== 1 ||
+    exception.auditBaseline.uniqueAdvisories !== 26 ||
+    exception.auditBaseline.high !== 21 ||
+    exception.auditBaseline.moderate !== 5 ||
     !exception.auditBaseline.compareAllFindingsExactly ||
     sha256(baselineRaw) !== exception.auditBaseline.rawReportSha256 ||
     sha256(inventoryRaw) !== exception.auditBaseline.inventorySha256 ||
@@ -334,8 +415,21 @@ export const validateSecurityException = (args: {
   }
 
   const expectedExceptions = expectedExceptionAdvisories(inventory);
+  const packageCounts = expectedExceptions.reduce<Record<string, number>>((counts, advisory) => {
+    counts[advisory.package] = (counts[advisory.package] ?? 0) + 1;
+    return counts;
+  }, {});
   if (
     expectedExceptions.length !== 21 ||
+    packageCounts.tar !== 19 ||
+    packageCounts["happy-dom"] !== 2 ||
+    Object.keys(packageCounts).length !== 2 ||
+    stableStringify(
+      expectedExceptions
+        .filter((advisory) => advisory.package === "happy-dom")
+        .map((advisory) => advisory.id)
+        .sort(),
+    ) !== stableStringify(["GHSA-834v-8h66-3h79", "GHSA-c8p4-j97h-3vg8"].sort()) ||
     stableStringify(
       [...exception.advisories].sort((left, right) => left.id.localeCompare(right.id)),
     ) !== stableStringify(expectedExceptions) ||
@@ -362,11 +456,79 @@ export const validateSecurityException = (args: {
     );
   }
 
+  for (const profile of ["minimal", "payloadLexical"] as const) {
+    const expected = exception.consumerEvidence[profile];
+    const approvedEvidence = policy.consumerEvidence[profile];
+    const evidence = consumerEvidence[profile];
+    if (
+      !expected ||
+      !approvedEvidence ||
+      expected.manifestSha256 !== approvedEvidence.manifestSha256 ||
+      expected.lockSha256 !== approvedEvidence.lockSha256 ||
+      expected.auditSha256 !== approvedEvidence.auditSha256 ||
+      expected.expectedExitCode !== approvedEvidence.expectedExitCode ||
+      stableStringify(expected.expectedFindings) !==
+        stableStringify(approvedEvidence.expectedFindings) ||
+      sha256(evidence.manifestRaw) !== expected.manifestSha256 ||
+      sha256(evidence.lockRaw) !== expected.lockSha256 ||
+      sha256(evidence.auditRaw) !== expected.auditSha256 ||
+      evidence.stderr !== "" ||
+      evidence.exitCode !== `${expected.expectedExitCode}\n`
+    ) {
+      throw new Error(`The retained ${profile} consumer evidence changed or is incomplete`);
+    }
+    const manifest = JSON.parse(evidence.manifestRaw) as {
+      dependencies?: Record<string, string>;
+    };
+    if (manifest.dependencies?.["@klnap/payload-slug"] !== exception.sourceVersion) {
+      throw new Error(`The retained ${profile} consumer does not test the accepted plugin package`);
+    }
+    const consumerLock = Bun.JSONC.parse(evidence.lockRaw) as {
+      packages: Record<string, [string, string, { dependencies?: Record<string, string> }]>;
+    };
+    const consumerVersion = (name: string): string | undefined => {
+      const version = consumerLock.packages[name]?.[0];
+      const prefix = `${name}@`;
+      return typeof version === "string" && version.startsWith(prefix)
+        ? version.slice(prefix.length)
+        : undefined;
+    };
+    const findings = normalizeAuditReport(JSON.parse(evidence.auditRaw) as Record<string, unknown>);
+    const findingIds = findings
+      .filter((finding) => finding.severity === highSeverity)
+      .map((finding) => finding.id)
+      .sort();
+    const expectedIds = [...expected.expectedFindings].sort();
+    if (stableStringify(findingIds) !== stableStringify(expectedIds)) {
+      throw new Error(`The retained ${profile} consumer audit findings changed`);
+    }
+    if (profile === "minimal") {
+      if (
+        findings.length !== 0 ||
+        consumerVersion("npm") !== undefined ||
+        consumerVersion("happy-dom") !== undefined
+      ) {
+        throw new Error("The minimal consumer graph contains unexpected vulnerable tooling");
+      }
+    } else if (
+      findings.length !== 2 ||
+      stableStringify(expectedIds) !==
+        stableStringify(["GHSA-834v-8h66-3h79", "GHSA-c8p4-j97h-3vg8"].sort()) ||
+      consumerVersion("@payloadcms/richtext-lexical") !== "3.94.1" ||
+      consumerVersion("@lexical/headless") !== "0.50.0" ||
+      consumerLock.packages["@lexical/headless"]?.[2]?.dependencies?.["happy-dom"] !== "^20.9.0" ||
+      consumerVersion("happy-dom") !== "20.14.6" ||
+      consumerVersion("npm") !== undefined
+    ) {
+      throw new Error("The Payload/Lexical consumer graph no longer matches approved exposure");
+    }
+  }
+
   return highIds;
 };
 
 const run = (): void => {
-  const exceptionPath = resolve(root, "security/exceptions/0.2.10.json");
+  const exceptionPath = resolve(root, "security/exceptions/0.3.0.json");
   if (!existsSync(exceptionPath)) {
     const audit = spawnSync("bun", ["audit", "--audit-level=high"], {
       cwd: root,
@@ -400,6 +562,21 @@ const run = (): void => {
   const rawStderr = readFileSync(resolve(root, exception.auditBaseline.rawStderrPath), "utf8");
   const rawExitCode = readFileSync(resolve(root, exception.auditBaseline.rawExitCodePath), "utf8");
   const lockRaw = readFileSync(resolve(root, "bun.lock"), "utf8");
+  const consumerEvidence = Object.fromEntries(
+    (["minimal", "payloadLexical"] as const).map((profile) => {
+      const evidence = exception.consumerEvidence[profile];
+      return [
+        profile,
+        {
+          manifestRaw: readFileSync(resolve(root, evidence.manifestPath), "utf8"),
+          lockRaw: readFileSync(resolve(root, evidence.lockPath), "utf8"),
+          auditRaw: readFileSync(resolve(root, evidence.auditPath), "utf8"),
+          stderr: readFileSync(resolve(root, evidence.stderrPath), "utf8"),
+          exitCode: readFileSync(resolve(root, evidence.exitCodePath), "utf8"),
+        },
+      ];
+    }),
+  ) as ConsumerEvidence;
   const changesetPath = resolve(root, exception.changeset.path);
   let changesetText: string | undefined;
   try {
@@ -435,6 +612,7 @@ const run = (): void => {
     inventoryRaw,
     lockRaw,
     currentReport: JSON.parse(child.stdout) as Record<string, unknown>,
+    consumerEvidence,
   });
 
   const output = process.env.GITHUB_OUTPUT;

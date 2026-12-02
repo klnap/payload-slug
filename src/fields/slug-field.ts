@@ -10,6 +10,10 @@ import { generateSlugFromValue } from "./generate-slug.js";
 import { resolveAutoFromSource } from "./resolve-auto-from-source.js";
 import { documentPathIsPresent, resolveDocumentPath } from "./resolve-document-path.js";
 import { resolveSlugMode } from "./slug-mode.js";
+import {
+  type SlugSchemaField,
+  validateSlugSourceLocalization,
+} from "./validate-slug-source-localization.js";
 
 const SLUG_EMPTY_MESSAGE = "Add a source value or enter a manual slug before publishing.";
 const DRAFT_PLACEHOLDER_PREFIX = "__payload-slug-draft__-";
@@ -79,7 +83,11 @@ export const slugField = ({
 }: SlugFieldArgs): Field => {
   const usesCustomSlugify = typeof slugify === "function";
 
-  const slugCustom: SlugifyFieldCustom = { isPayloadSlugField: true, source };
+  const slugCustom: SlugifyFieldCustom = {
+    isPayloadSlugField: true,
+    source,
+    slugLocalized: localized,
+  };
   if (usesCustomSlugify) {
     slugCustom.slugify = slugify;
   }
@@ -118,6 +126,10 @@ export const slugField = ({
           siblingDocWithLocales,
           previousValue,
           path,
+          schemaPath,
+          collection,
+          global,
+          field,
           operation,
           req,
         }) => {
@@ -131,6 +143,19 @@ export const slugField = ({
                 ? undefined
                 : original?.slug;
           const fieldPath = Array.isArray(path) ? path.join(".") : "slug";
+          const localizationError = validateSlugSourceLocalization({
+            fields: (collection?.fields ?? global?.fields ?? []) as SlugSchemaField[],
+            localizationEnabled: Boolean(req.payload.config.localization),
+            slugLocalized: localized || field.custom?.slugLocalized === true,
+            slugPath: schemaPath,
+            source,
+          });
+          if (localizationError) {
+            throw new ValidationError({
+              errors: [{ message: localizationError, path: fieldPath }],
+            });
+          }
+
           const originalSlug =
             typeof priorValue === "string" && priorValue.trim() ? priorValue : undefined;
           const slugMode = modeToggle

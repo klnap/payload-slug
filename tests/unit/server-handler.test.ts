@@ -9,16 +9,23 @@ const mockConfig = {
   globals: [],
 } as never;
 
-const createReq = (fields: Field[], locale?: string) =>
+const createReq = (
+  fields: Field[],
+  locale?: string,
+  localization?: { locales: string[]; defaultLocale: string },
+) =>
   ({
     user: { id: "1" },
     locale,
     payload: {
-      config: mockConfig,
+      config: { collections: [], globals: [], localization },
       collections: {
         pages: {
           config: {
-            fields: [{ name: "title", type: "text" } as Field, ...fields],
+            fields: [
+              { name: "title", type: "text", localized: Boolean(localization) } as Field,
+              ...fields,
+            ],
             access: { read: () => true },
           },
         },
@@ -126,14 +133,18 @@ describe("handleSlugifyServerFunction", () => {
       slugify: ({ valueToSlugify, req }) => `${req.locale}-${String(valueToSlugify).toLowerCase()}`,
     });
     const result = await handleSlugifyServerFunction(
-      mockConfig,
+      {
+        collections: [],
+        globals: [],
+        localization: { locales: ["en", "de"], defaultLocale: "en" },
+      } as never,
       {
         collection: "pages",
         fieldPath: "slug",
         valueToSlugify: "Übung",
         data: { title: "Übung" },
       },
-      createReq([row], "de"),
+      createReq([row], "de", { locales: ["en", "de"], defaultLocale: "en" }),
     );
 
     expect(result).toBe("de-übung");
