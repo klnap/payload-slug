@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1
+
+### Patch Changes
+
+- 95e3985: Correct the installation guidance to list Bun and npm as supported package managers.
+
 ## 0.3.0
 
 ### Minor Changes
