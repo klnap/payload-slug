@@ -59,10 +59,12 @@ The release workflow uses Changesets' `select-mode`, `version`, `pack`, and `pub
 version job opens the Release PR with a job-scoped `GITHUB_TOKEN`. The read-only pack job runs
 `bun run check`, packs once, and verifies the publish-plan integrity, package identity, source commit,
 file allowlist, TypeScript consumer, and Payload runtime. The publish job receives npm OIDC permission
-and publishes that same tarball without rebuilding it. A read-only verification job checks npm
-integrity, provenance, signatures, and the dist-tag before a separate `contents: write` job creates or
-verifies the source-commit tag and GitHub Release. A final read-only job verifies the immutable
-release metadata.
+and publishes that same tarball without rebuilding it. The `finalize` job waits for npm to serve the
+version, then verifies the tarball's integrity, the `latest` dist-tag, the SLSA provenance subject
+digest, source commit, and workflow, and the registry signature and attestation of this package alone.
+It then creates only a missing source-commit tag or GitHub Release; a conflicting tag or a draft,
+prerelease, or mutable Release fails without writes. A separate non-gating `deps-signatures` job audits
+dependency signatures.
 
 Release runs serialize without canceling an active publication. Do not publish a new version for
 repository-only changes or move an existing tag.
@@ -73,10 +75,10 @@ repository-only changes or move an existing tag.
 - OIDC failure: verify the npm Trusted Publisher and `npm` environment bindings, then rerun.
 - An npm version already exists: verify its integrity against the packed artifact and verify
   provenance; never overwrite it. If Changesets reports no new publication, the workflow stops.
-- npm succeeds but verification or release metadata creation fails: do not republish or create
-  metadata before registry verification passes. The local simulations cover fail-closed conditions,
-  but hosted verification-only retry behavior is not established; keep the run blocked for maintainer
-  review rather than assuming a retry is safe.
+- npm succeeds but finalization fails: do not republish. Re-run the failed `finalize` job, or dispatch
+  the Release workflow on `main` with `finalize_version`, `finalize_source_sha`, and
+  `finalize_tarball_sha512` from the run's job summary. Finalization re-verifies the artifact and
+  creates only a missing tag or Release; a conflict stops it without writes.
 
 After a successful release, verify `npm view @klnap/payload-slug@<version> dist.integrity` and the
 provenance on npm. Do not claim Trusted Publishing works until a successful OIDC publication proves
