@@ -128,6 +128,6 @@ Collections and Globals support field saves; preview is collection-only. Next.js
 
 ## Documentation
 
-Matched PostgreSQL runs measured equal SQL counts and paired medians within 0.78 ms; this is not a zero-overhead guarantee. See [performance](./docs/performance.md) and the [playground guide](./example/README.md).
+Matched PostgreSQL runs measured equal SQL counts and paired medians within 0.78 ms; this is not a zero-overhead guarantee. See [performance](./docs/performance.md) and the [playground guide](https://github.com/klnap/payload-slug/blob/main/example/README.md).
 
 Payload docs: [localization](https://payloadcms.com/docs/configuration/localization), [Admin i18n](https://payloadcms.com/docs/configuration/i18n), [native slug](https://payloadcms.com/docs/fields/text#slug). Package: [security](./SECURITY.md), [changelog](./CHANGELOG.md), [MIT license](./LICENSE).
