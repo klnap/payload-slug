@@ -40,14 +40,9 @@
       "package": "tar",
       "severity": "high",
       "lockfileVersion": "7.5.23",
-      "installedOrBundledVersions": [
-        "7.5.22",
-        "7.5.23"
-      ],
+      "installedOrBundledVersions": ["7.5.22", "7.5.23"],
       "vulnerableRange": ">=7.5.22 <8.0.0",
-      "fixedVersions": [
-        "8.0.0"
-      ],
+      "fixedVersions": ["8.0.0"],
       "dependencyPaths": [
         "@klnap/payload-slug (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
         "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
@@ -60,14 +55,9 @@
       "package": "tar",
       "severity": "high",
       "lockfileVersion": "7.5.23",
-      "installedOrBundledVersions": [
-        "7.5.22",
-        "7.5.23"
-      ],
+      "installedOrBundledVersions": ["7.5.22", "7.5.23"],
       "vulnerableRange": ">=7.5.5 <8.0.0",
-      "fixedVersions": [
-        "8.0.0"
-      ],
+      "fixedVersions": ["8.0.0"],
       "dependencyPaths": [
         "@klnap/payload-slug (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
         "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
@@ -80,14 +70,9 @@
       "package": "tar",
       "severity": "high",
       "lockfileVersion": "7.5.23",
-      "installedOrBundledVersions": [
-        "7.5.22",
-        "7.5.23"
-      ],
+      "installedOrBundledVersions": ["7.5.22", "7.5.23"],
       "vulnerableRange": ">=7.5.5 <8.0.0",
-      "fixedVersions": [
-        "8.0.0"
-      ],
+      "fixedVersions": ["8.0.0"],
       "dependencyPaths": [
         "@klnap/payload-slug (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
         "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
@@ -100,14 +85,9 @@
       "package": "tar",
       "severity": "high",
       "lockfileVersion": "7.5.23",
-      "installedOrBundledVersions": [
-        "7.5.22",
-        "7.5.23"
-      ],
+      "installedOrBundledVersions": ["7.5.22", "7.5.23"],
       "vulnerableRange": ">=7.5.22 <8.0.0",
-      "fixedVersions": [
-        "8.0.0"
-      ],
+      "fixedVersions": ["8.0.0"],
       "dependencyPaths": [
         "@klnap/payload-slug (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
         "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
@@ -120,14 +100,9 @@
       "package": "tar",
       "severity": "high",
       "lockfileVersion": "7.5.23",
-      "installedOrBundledVersions": [
-        "7.5.22",
-        "7.5.23"
-      ],
+      "installedOrBundledVersions": ["7.5.22", "7.5.23"],
       "vulnerableRange": ">=7.5.22 <8.0.0",
-      "fixedVersions": [
-        "8.0.0"
-      ],
+      "fixedVersions": ["8.0.0"],
       "dependencyPaths": [
         "@klnap/payload-slug (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
         "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
@@ -140,14 +115,9 @@
       "package": "tar",
       "severity": "high",
       "lockfileVersion": "7.5.23",
-      "installedOrBundledVersions": [
-        "7.5.22",
-        "7.5.23"
-      ],
+      "installedOrBundledVersions": ["7.5.22", "7.5.23"],
       "vulnerableRange": "<8.0.2",
-      "fixedVersions": [
-        "8.0.2"
-      ],
+      "fixedVersions": ["8.0.2"],
       "dependencyPaths": [
         "@klnap/payload-slug (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
         "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
@@ -160,13 +130,9 @@
       "package": "happy-dom",
       "severity": "high",
       "lockfileVersion": "20.14.6",
-      "installedOrBundledVersions": [
-        "20.14.6"
-      ],
+      "installedOrBundledVersions": ["20.14.6"],
       "vulnerableRange": ">=17.0.0 <=21.0.3",
-      "fixedVersions": [
-        "21.0.4"
-      ],
+      "fixedVersions": ["21.0.4"],
       "dependencyPaths": [
         "workspace:payload-slug-example > @payloadcms/richtext-lexical@3.94.1 > @lexical/headless@0.50.0 > happy-dom@20.14.6"
       ]
@@ -176,14 +142,9 @@
       "package": "tar",
       "severity": "high",
       "lockfileVersion": "7.5.23",
-      "installedOrBundledVersions": [
-        "7.5.22",
-        "7.5.23"
-      ],
+      "installedOrBundledVersions": ["7.5.22", "7.5.23"],
       "vulnerableRange": ">=7.5.22 <8.0.0",
-      "fixedVersions": [
-        "8.0.0"
-      ],
+      "fixedVersions": ["8.0.0"],
       "dependencyPaths": [
         "@klnap/payload-slug (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
         "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
@@ -196,14 +157,9 @@
       "package": "tar",
       "severity": "high",
       "lockfileVersion": "7.5.23",
-      "installedOrBundledVersions": [
-        "7.5.22",
-        "7.5.23"
-      ],
+      "installedOrBundledVersions": ["7.5.22", "7.5.23"],
       "vulnerableRange": "<8.0.0",
-      "fixedVersions": [
-        "8.0.0"
-      ],
+      "fixedVersions": ["8.0.0"],
       "dependencyPaths": [
         "@klnap/payload-slug (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
         "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
@@ -216,13 +172,9 @@
       "package": "happy-dom",
       "severity": "high",
       "lockfileVersion": "20.14.6",
-      "installedOrBundledVersions": [
-        "20.14.6"
-      ],
+      "installedOrBundledVersions": ["20.14.6"],
       "vulnerableRange": "<=20.14.6",
-      "fixedVersions": [
-        "21.0.0"
-      ],
+      "fixedVersions": ["21.0.0"],
       "dependencyPaths": [
         "workspace:payload-slug-example > @payloadcms/richtext-lexical@3.94.1 > @lexical/headless@0.50.0 > happy-dom@20.14.6"
       ]
@@ -232,14 +184,9 @@
       "package": "tar",
       "severity": "high",
       "lockfileVersion": "7.5.23",
-      "installedOrBundledVersions": [
-        "7.5.22",
-        "7.5.23"
-      ],
+      "installedOrBundledVersions": ["7.5.22", "7.5.23"],
       "vulnerableRange": "<8.0.0",
-      "fixedVersions": [
-        "8.0.0"
-      ],
+      "fixedVersions": ["8.0.0"],
       "dependencyPaths": [
         "@klnap/payload-slug (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
         "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
@@ -252,14 +199,9 @@
       "package": "tar",
       "severity": "high",
       "lockfileVersion": "7.5.23",
-      "installedOrBundledVersions": [
-        "7.5.22",
-        "7.5.23"
-      ],
+      "installedOrBundledVersions": ["7.5.22", "7.5.23"],
       "vulnerableRange": "<8.0.0",
-      "fixedVersions": [
-        "8.0.0"
-      ],
+      "fixedVersions": ["8.0.0"],
       "dependencyPaths": [
         "@klnap/payload-slug (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
         "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
@@ -272,14 +214,9 @@
       "package": "tar",
       "severity": "high",
       "lockfileVersion": "7.5.23",
-      "installedOrBundledVersions": [
-        "7.5.22",
-        "7.5.23"
-      ],
+      "installedOrBundledVersions": ["7.5.22", "7.5.23"],
       "vulnerableRange": "<8.0.0",
-      "fixedVersions": [
-        "8.0.0"
-      ],
+      "fixedVersions": ["8.0.0"],
       "dependencyPaths": [
         "@klnap/payload-slug (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
         "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
@@ -292,13 +229,9 @@
       "package": "dompurify",
       "severity": "high",
       "lockfileVersion": "3.4.17",
-      "installedOrBundledVersions": [
-        "3.4.17"
-      ],
+      "installedOrBundledVersions": ["3.4.17"],
       "vulnerableRange": "<3.5.0",
-      "fixedVersions": [
-        "3.5.0"
-      ],
+      "fixedVersions": ["3.5.0"],
       "dependencyPaths": [
         "workspace:payload-slug-example > @payloadcms/next@3.94.1 > @payloadcms/ui@3.94.1 > @monaco-editor/react@4.7.0 > monaco-editor@0.58.0 > dompurify@3.4.17",
         "workspace:payload-slug-example > @payloadcms/richtext-lexical@3.94.1 > @payloadcms/ui@3.94.1 > @monaco-editor/react@4.7.0 > monaco-editor@0.58.0 > dompurify@3.4.17",
@@ -310,14 +243,9 @@
       "package": "tar",
       "severity": "high",
       "lockfileVersion": "7.5.23",
-      "installedOrBundledVersions": [
-        "7.5.22",
-        "7.5.23"
-      ],
+      "installedOrBundledVersions": ["7.5.22", "7.5.23"],
       "vulnerableRange": ">=7.5.5 <8.0.0",
-      "fixedVersions": [
-        "8.0.0"
-      ],
+      "fixedVersions": ["8.0.0"],
       "dependencyPaths": [
         "@klnap/payload-slug (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
         "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
@@ -330,14 +258,9 @@
       "package": "tar",
       "severity": "high",
       "lockfileVersion": "7.5.23",
-      "installedOrBundledVersions": [
-        "7.5.22",
-        "7.5.23"
-      ],
+      "installedOrBundledVersions": ["7.5.22", "7.5.23"],
       "vulnerableRange": "<8.0.0",
-      "fixedVersions": [
-        "8.0.0"
-      ],
+      "fixedVersions": ["8.0.0"],
       "dependencyPaths": [
         "@klnap/payload-slug (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
         "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
@@ -350,14 +273,9 @@
       "package": "tar",
       "severity": "high",
       "lockfileVersion": "7.5.23",
-      "installedOrBundledVersions": [
-        "7.5.22",
-        "7.5.23"
-      ],
+      "installedOrBundledVersions": ["7.5.22", "7.5.23"],
       "vulnerableRange": "<8.0.0",
-      "fixedVersions": [
-        "8.0.0"
-      ],
+      "fixedVersions": ["8.0.0"],
       "dependencyPaths": [
         "@klnap/payload-slug (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
         "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
@@ -370,14 +288,9 @@
       "package": "tar",
       "severity": "high",
       "lockfileVersion": "7.5.23",
-      "installedOrBundledVersions": [
-        "7.5.22",
-        "7.5.23"
-      ],
+      "installedOrBundledVersions": ["7.5.22", "7.5.23"],
       "vulnerableRange": ">=7.0.0 <7.5.24",
-      "fixedVersions": [
-        "7.5.24"
-      ],
+      "fixedVersions": ["7.5.24"],
       "dependencyPaths": [
         "@klnap/payload-slug (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
         "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
@@ -390,14 +303,9 @@
       "package": "tar",
       "severity": "high",
       "lockfileVersion": "7.5.23",
-      "installedOrBundledVersions": [
-        "7.5.22",
-        "7.5.23"
-      ],
+      "installedOrBundledVersions": ["7.5.22", "7.5.23"],
       "vulnerableRange": "<8.0.0",
-      "fixedVersions": [
-        "8.0.0"
-      ],
+      "fixedVersions": ["8.0.0"],
       "dependencyPaths": [
         "@klnap/payload-slug (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
         "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
@@ -410,14 +318,9 @@
       "package": "tar",
       "severity": "high",
       "lockfileVersion": "7.5.23",
-      "installedOrBundledVersions": [
-        "7.5.22",
-        "7.5.23"
-      ],
+      "installedOrBundledVersions": ["7.5.22", "7.5.23"],
       "vulnerableRange": ">=7.5.0 <8.0.0",
-      "fixedVersions": [
-        "8.0.0"
-      ],
+      "fixedVersions": ["8.0.0"],
       "dependencyPaths": [
         "@klnap/payload-slug (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
         "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
@@ -430,14 +333,9 @@
       "package": "tar",
       "severity": "high",
       "lockfileVersion": "7.5.23",
-      "installedOrBundledVersions": [
-        "7.5.22",
-        "7.5.23"
-      ],
+      "installedOrBundledVersions": ["7.5.22", "7.5.23"],
       "vulnerableRange": "<8.0.0",
-      "fixedVersions": [
-        "8.0.0"
-      ],
+      "fixedVersions": ["8.0.0"],
       "dependencyPaths": [
         "@klnap/payload-slug (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
         "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
@@ -450,14 +348,9 @@
       "package": "tar",
       "severity": "high",
       "lockfileVersion": "7.5.23",
-      "installedOrBundledVersions": [
-        "7.5.22",
-        "7.5.23"
-      ],
+      "installedOrBundledVersions": ["7.5.22", "7.5.23"],
       "vulnerableRange": "<8.0.0",
-      "fixedVersions": [
-        "8.0.0"
-      ],
+      "fixedVersions": ["8.0.0"],
       "dependencyPaths": [
         "@klnap/payload-slug (devDependency npm@12.2.3) > bundled npm dependency tar@7.5.22",
         "npm@12.2.3 > libnpmdiff@9.0.5 > bundled tar@7.5.22",
@@ -478,10 +371,7 @@
       "stderrPath": "security/audit-results/0.3.2-consumer-minimal.stderr",
       "exitCodePath": "security/audit-results/0.3.2-consumer-minimal.exit-code",
       "expectedExitCode": 1,
-      "expectedFindings": [
-        "GHSA-hrxw-jjj6-2g2j",
-        "GHSA-qm7q-q8h9-jg8q"
-      ]
+      "expectedFindings": ["GHSA-hrxw-jjj6-2g2j", "GHSA-qm7q-q8h9-jg8q"]
     },
     "payloadLexical": {
       "manifestPath": "security/audit-results/0.3.2-consumer-lexical.package.json",
