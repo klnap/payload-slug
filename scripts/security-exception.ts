@@ -138,13 +138,15 @@ const approvedPolicy030 = {
     },
   },
   exposureSha256: "3dd447407b947e13f9d6d4110a36fcd94ec2ffd579c573c9fe5df393ccaf9048",
+  inventoryPath: "artifacts/dependency-advisories-0.2.9.json",
+  expectedPackageCounts: { tar: 19, "happy-dom": 2 } as Record<string, number>,
 } as const;
 const approvedPolicies = {
   "0.3.0": approvedPolicy030,
   "0.3.1": {
-    ...approvedPolicy030,
     sourceVersion: "0.3.0",
-    approvedAt: "2026-12-02T23:42:01Z",
+    approvedAt: "2026-12-04T02:00:00Z",
+    expiresAt: "2026-12-18T00:00:00Z",
     changeset: {
       path: ".changeset/brown-ducks-install.md",
       sha256: "c2a3c0ab171b4e52c58cc00d9afcb09b873cad101158b9ce3b19bab3896521e0",
@@ -152,12 +154,23 @@ const approvedPolicies = {
       bump: "patch",
       proposedVersion: "0.3.1",
     },
+    inventoryPath: "artifacts/dependency-advisories-0.3.1.json",
     auditBaseline: {
-      ...approvedPolicy030.auditBaseline,
       path: "security/audit-results/0.3.1-bun-audit.json",
       rawStderrPath: "security/audit-results/0.3.1-bun-audit.stderr",
       rawExitCodePath: "security/audit-results/0.3.1-bun-audit.exit-code",
+      command: "bun audit --json",
+      exitCode: 1,
+      uniqueAdvisories: 28,
+      high: 22,
+      moderate: 6,
+      rawReportSha256: "32769a59b4c59e24089a60cf497bf4a91f299443f517c8b4b21052193ef57db1",
+      inventorySha256: "47115241b42746a9d43f93d5ac479e9db349d0326d159009c87ff0248525c56b",
+      lockSha256: "a4c68852ae1f7313b6ba3a9adf284493ed801662623143586c30e5289b6f89a4",
+      compareAllFindingsExactly: true,
     },
+    expectedPackageCounts: { tar: 19, "happy-dom": 2, dompurify: 1 } as Record<string, number>,
+    exposureSha256: "dc53e8a6ce7a6561932da4c3cd566a908f31e8f312b299910277beb7e3819c3a",
     consumerEvidence: {
       minimal: {
         manifestPath: "security/audit-results/0.3.1-consumer-minimal.package.json",
@@ -165,11 +178,11 @@ const approvedPolicies = {
         lockPath: "security/audit-results/0.3.1-consumer-minimal.bun.lock",
         lockSha256: "61832ffbf89ffcfc4b473cceeb8daa1795baccc4bbf6b19c2f28a662248d1acb",
         auditPath: "security/audit-results/0.3.1-consumer-minimal.json",
-        auditSha256: "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+        auditSha256: "b4a8e50fa1b562836b20f7a8a62cd3d8e27ce941d95296b2b2ad7985a29f8769",
         stderrPath: "security/audit-results/0.3.1-consumer-minimal.stderr",
         exitCodePath: "security/audit-results/0.3.1-consumer-minimal.exit-code",
-        expectedExitCode: 0,
-        expectedFindings: [] as string[],
+        expectedExitCode: 1,
+        expectedFindings: ["GHSA-hrxw-jjj6-2g2j", "GHSA-qm7q-q8h9-jg8q"] as string[],
       },
       payloadLexical: {
         manifestPath: "security/audit-results/0.3.1-consumer-lexical.package.json",
@@ -177,11 +190,16 @@ const approvedPolicies = {
         lockPath: "security/audit-results/0.3.1-consumer-lexical.bun.lock",
         lockSha256: "4f5b0bd700e0ddbf9eacf8552f9882249303371b0140fcacc42b0dfd1d56c9c2",
         auditPath: "security/audit-results/0.3.1-consumer-lexical.json",
-        auditSha256: "25918c3ba10b5f0f6fadda5e6bfde85307cc6a1317bd91e74896372503e8ab3a",
+        auditSha256: "c8ae7ef7d1a9e71aa42aa493ae4a3d6c82bbf67238734ed3e864d03fc63465b5",
         stderrPath: "security/audit-results/0.3.1-consumer-lexical.stderr",
         exitCodePath: "security/audit-results/0.3.1-consumer-lexical.exit-code",
         expectedExitCode: 1,
-        expectedFindings: ["GHSA-834v-8h66-3h79", "GHSA-c8p4-j97h-3vg8"],
+        expectedFindings: [
+          "GHSA-834v-8h66-3h79",
+          "GHSA-c8p4-j97h-3vg8",
+          "GHSA-hrxw-jjj6-2g2j",
+          "GHSA-qm7q-q8h9-jg8q",
+        ] as string[],
         graph: [
           "@payloadcms/richtext-lexical@3.94.1",
           "@lexical/headless@0.50.0",
@@ -355,9 +373,9 @@ export const validateSecurityException = (args: {
   if (
     exception.auditBaseline.command !== "bun audit --json" ||
     exception.auditBaseline.exitCode !== 1 ||
-    exception.auditBaseline.uniqueAdvisories !== 26 ||
-    exception.auditBaseline.high !== 21 ||
-    exception.auditBaseline.moderate !== 5 ||
+    exception.auditBaseline.uniqueAdvisories !== policy.auditBaseline.uniqueAdvisories ||
+    exception.auditBaseline.high !== policy.auditBaseline.high ||
+    exception.auditBaseline.moderate !== policy.auditBaseline.moderate ||
     !exception.auditBaseline.compareAllFindingsExactly ||
     sha256(baselineRaw) !== exception.auditBaseline.rawReportSha256 ||
     sha256(inventoryRaw) !== exception.auditBaseline.inventorySha256 ||
@@ -435,6 +453,7 @@ export const validateSecurityException = (args: {
     ["npm", installedNpm, ["12.2.3"]],
     ["npm-bundled tar", [installedTar], ["7.5.22"]],
     ["happy-dom", installedVersion("happy-dom"), ["20.14.6"]],
+    ["dompurify", installedVersion("dompurify"), ["3.4.17"]],
     ["@lexical/headless", installedVersion("@lexical/headless"), ["0.50.0"]],
     ["@payloadcms/richtext-lexical", installedVersion("@payloadcms/richtext-lexical"), ["3.94.1"]],
   ] as const;
@@ -453,9 +472,9 @@ export const validateSecurityException = (args: {
   const inventoryIds = inventory.advisories.map((item) => item.id).sort();
   const baselineIds = baselineFindings.map((item) => item.id).sort();
   if (
-    inventory.summary.uniqueAdvisories !== 26 ||
-    inventory.summary.high !== 21 ||
-    inventory.summary.moderate !== 5 ||
+    inventory.summary.uniqueAdvisories !== policy.auditBaseline.uniqueAdvisories ||
+    inventory.summary.high !== policy.auditBaseline.high ||
+    inventory.summary.moderate !== policy.auditBaseline.moderate ||
     stableStringify(inventoryIds) !== stableStringify(baselineIds)
   ) {
     throw new Error("The full audit report does not match the retained advisory inventory");
@@ -467,10 +486,8 @@ export const validateSecurityException = (args: {
     return counts;
   }, {});
   if (
-    expectedExceptions.length !== 21 ||
-    packageCounts.tar !== 19 ||
-    packageCounts["happy-dom"] !== 2 ||
-    Object.keys(packageCounts).length !== 2 ||
+    expectedExceptions.length !== policy.auditBaseline.high ||
+    stableStringify(packageCounts) !== stableStringify(policy.expectedPackageCounts) ||
     stableStringify(
       expectedExceptions
         .filter((advisory) => advisory.package === "happy-dom")
@@ -492,12 +509,15 @@ export const validateSecurityException = (args: {
     .map((finding) => finding.id)
     .sort();
   if (
-    highIds.length !== 21 ||
+    highIds.length !== policy.auditBaseline.high ||
     stableStringify(highIds) !== stableStringify(expectedExceptions.map((item) => item.id).sort())
   ) {
     throw new Error("The current high-severity findings are not exactly the approved advisory set");
   }
-  if (currentFindings.filter((finding) => finding.severity !== highSeverity).length !== 5) {
+  if (
+    currentFindings.filter((finding) => finding.severity !== highSeverity).length !==
+    policy.auditBaseline.moderate
+  ) {
     throw new Error(
       "The non-high baseline findings changed; only the 21 high findings are excepted",
     );
@@ -550,26 +570,16 @@ export const validateSecurityException = (args: {
         : undefined;
     };
     const findings = normalizeAuditReport(JSON.parse(evidence.auditRaw) as Record<string, unknown>);
-    const findingIds = findings
-      .filter((finding) => finding.severity === highSeverity)
-      .map((finding) => finding.id)
-      .sort();
+    const findingIds = findings.map((finding) => finding.id).sort();
     const expectedIds = [...expected.expectedFindings].sort();
     if (stableStringify(findingIds) !== stableStringify(expectedIds)) {
       throw new Error(`The retained ${profile} consumer audit findings changed`);
     }
     if (profile === "minimal") {
-      if (
-        findings.length !== 0 ||
-        consumerVersion("npm") !== undefined ||
-        consumerVersion("happy-dom") !== undefined
-      ) {
+      if (consumerVersion("npm") !== undefined || consumerVersion("happy-dom") !== undefined) {
         throw new Error("The minimal consumer graph contains unexpected vulnerable tooling");
       }
     } else if (
-      findings.length !== 2 ||
-      stableStringify(expectedIds) !==
-        stableStringify(["GHSA-834v-8h66-3h79", "GHSA-c8p4-j97h-3vg8"].sort()) ||
       consumerVersion("@payloadcms/richtext-lexical") !== "3.94.1" ||
       consumerVersion("@lexical/headless") !== "0.50.0" ||
       consumerLock.packages["@lexical/headless"]?.[2]?.dependencies?.["happy-dom"] !== "^20.9.0" ||
@@ -609,13 +619,12 @@ const run = (): void => {
   }
 
   const exception = readJSON<SecurityException>(exceptionPath);
-  const inventory = readJSON<Inventory>(
-    resolve(root, "artifacts/dependency-advisories-0.2.9.json"),
+  const inventoryPath = resolve(
+    root,
+    approvedPolicies[activeRelease as keyof typeof approvedPolicies].inventoryPath,
   );
-  const inventoryRaw = readFileSync(
-    resolve(root, "artifacts/dependency-advisories-0.2.9.json"),
-    "utf8",
-  );
+  const inventory = readJSON<Inventory>(inventoryPath);
+  const inventoryRaw = readFileSync(inventoryPath, "utf8");
   const packageManifest = readJSON<{
     name: string;
     version: string;

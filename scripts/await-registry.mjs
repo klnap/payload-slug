@@ -149,8 +149,10 @@ export async function awaitRegistry({
   throw new Error(
     `npm did not serve ${spec} and its attestations within ${Math.round(deadlineMs / 1000)}s ` +
       `after ${attempt} attempt(s). Last state: ${lastState}. ` +
-      `This run already published; do not publish again. Check https://www.npmjs.com/package/${name}, ` +
-      "then re-run the failed release verification jobs with `gh run rerun <run-id> --failed`.",
+      `This run already published; do not publish again. Re-run the failed Release workflow job, or dispatch ` +
+      `release.yml on main with finalize_version=${version}, finalize_source_sha=${process.env.RELEASE_SOURCE_SHA ?? "<source-sha>"} ` +
+      `and finalize_tarball_sha512=${process.env.RELEASE_TARBALL_SHA512 ?? "<tarball-sha512>"}. ` +
+      "Finalization re-verifies the artifact and creates only a missing tag or Release.",
   );
 }
 
