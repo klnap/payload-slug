@@ -36,6 +36,21 @@ const inventoryRaw = readFileSync(
 );
 const lockRaw = readFileSync(resolve(root, "bun.lock"), "utf8");
 const baseline = JSON.parse(baselineRaw);
+const releaseFixtures = {
+  "0.3.0": { inventory, inventoryRaw, baselineRaw, rawStderr, rawExitCode },
+  "0.3.1": {
+    inventory: JSON.parse(
+      readFileSync(resolve(root, "artifacts/dependency-advisories-0.3.1.json"), "utf8"),
+    ),
+    inventoryRaw: readFileSync(resolve(root, "artifacts/dependency-advisories-0.3.1.json"), "utf8"),
+    baselineRaw: readFileSync(resolve(root, "security/audit-results/0.3.1-bun-audit.json"), "utf8"),
+    rawStderr: readFileSync(resolve(root, "security/audit-results/0.3.1-bun-audit.stderr"), "utf8"),
+    rawExitCode: readFileSync(
+      resolve(root, "security/audit-results/0.3.1-bun-audit.exit-code"),
+      "utf8",
+    ),
+  },
+};
 const readConsumerEvidence = (
   exceptionRecord: typeof exception,
   profile: "minimal" | "payloadLexical",
@@ -80,6 +95,8 @@ const validate = (
     version: activeChangeset ? activeException.sourceVersion : activeException.releaseVersion,
   };
 
+  const fixtures = releaseFixtures[activeException.releaseVersion as keyof typeof releaseFixtures];
+
   return validateSecurityException({
     now: overrides.now ?? new Date("2026-12-02T23:00:00.000Z"),
     packageManifest: activePackageManifest,
@@ -87,14 +104,14 @@ const validate = (
       overrides.changesetText === null ? undefined : (overrides.changesetText ?? activeChangeset),
     changelogText: overrides.changelogText ?? changelogText,
     exception: activeException,
-    inventory,
-    baselineRaw,
-    currentRaw: overrides.currentRaw ?? baselineRaw,
-    rawStderr,
-    rawExitCode,
-    inventoryRaw,
+    inventory: fixtures.inventory,
+    baselineRaw: fixtures.baselineRaw,
+    currentRaw: overrides.currentRaw ?? fixtures.baselineRaw,
+    rawStderr: fixtures.rawStderr,
+    rawExitCode: fixtures.rawExitCode,
+    inventoryRaw: fixtures.inventoryRaw,
     lockRaw: overrides.lockRaw ?? lockRaw,
-    currentReport: overrides.currentReport ?? baseline,
+    currentReport: overrides.currentReport ?? JSON.parse(fixtures.baselineRaw),
     consumerEvidence: overrides.consumerEvidence ?? {
       minimal: readConsumerEvidence(activeException, "minimal"),
       payloadLexical: readConsumerEvidence(activeException, "payloadLexical"),
@@ -132,37 +149,54 @@ describe("release-scoped security exception", () => {
     process.env.SECURITY_EXCEPTION_RELEASE = "0.3.1";
     expect(
       validate({
-        now: new Date("2026-12-03T00:00:00.000Z"),
+        now: new Date("2026-12-04T03:00:00.000Z"),
         exception: exception031,
         packageManifest: { ...packageManifest, version: "0.3.0" },
         changesetText: changeset031,
       }),
-    ).toHaveLength(21);
+    ).toHaveLength(22);
     expect(exception031.sourceVersion).toBe("0.3.0");
     expect(exception031.releaseVersion).toBe("0.3.1");
-    expect(exception031.expiresAt).toBe("2026-12-16T22:52:58Z");
+    expect(exception031.expiresAt).toBe("2026-12-18T00:00:00Z");
   });
 
   it("accepts 0.3.1 versioned state after Changesets consumes the patch Changeset", () => {
     process.env.SECURITY_EXCEPTION_RELEASE = "0.3.1";
     expect(
       validate({
-        now: new Date("2026-12-03T00:00:00.000Z"),
+        now: new Date("2026-12-04T03:00:00.000Z"),
         exception: exception031,
         packageManifest: { ...packageManifest, version: "0.3.1" },
         changesetText: null,
         changelogText: "# Changelog\n\n## 0.3.1\n",
       }),
-    ).toHaveLength(21);
+    ).toHaveLength(22);
   });
 
   it("rejects extending the 0.3.1 exception expiry", () => {
     process.env.SECURITY_EXCEPTION_RELEASE = "0.3.1";
     const changed = structuredClone(exception031);
-    changed.expiresAt = "2026-12-17T22:52:58Z";
+    changed.expiresAt = "2026-12-19T00:00:00Z";
     expect(() => validate({ exception: changed })).toThrow(
       "package or release scope does not match the candidate",
     );
+  });
+
+  it("rejects a further advisory on top of the 0.3.1 DOMPurify baseline", () => {
+    process.env.SECURITY_EXCEPTION_RELEASE = "0.3.1";
+    const changed = structuredClone(JSON.parse(releaseFixtures["0.3.1"].baselineRaw));
+    changed.dompurify.push({
+      url: "https://github.com/advisories/GHSA-2345-6789-2345",
+      severity: "high",
+      vulnerable_versions: "<4.0.0",
+    });
+    expect(() =>
+      validate({
+        now: new Date("2026-12-04T03:00:00.000Z"),
+        exception: exception031,
+        currentReport: changed,
+      }),
+    ).toThrow("Current security findings differ from the approved complete audit baseline");
   });
 
   it("rejects the temporary exception for any other candidate version", () => {
