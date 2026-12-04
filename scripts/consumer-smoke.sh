@@ -44,7 +44,6 @@ const expectedFiles = [
   "package/README.md",
   "package/SECURITY.md",
   "package/docs/performance.md",
-  "package/example/README.md",
   "package/package.json",
   ...distFiles,
 ].sort();

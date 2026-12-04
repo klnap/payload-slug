@@ -34,7 +34,7 @@ consumer fixture still checks this package's declarations and public API.
 - Preserve the package name, release history, ESM-only exports, CSS side effect, Payload peers, and
   actual tested Node.js range.
 - `package.json` is the published file allowlist: `dist`, `README.md`, `docs/performance.md`,
-  `example/README.md`, `SECURITY.md`, `CHANGELOG.md`, and `LICENSE`. Keep the consumer smoke test's
+  `SECURITY.md`, `CHANGELOG.md`, and `LICENSE`. Keep the consumer smoke test's
   expected file list synchronized with it.
 - Keep the exact npm registry in `publishConfig`; do not add workspace or local path dependencies.
 - Build output includes JavaScript, declarations, source maps, and the admin stylesheet.
