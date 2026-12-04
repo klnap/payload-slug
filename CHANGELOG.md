@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.2
+
+### Patch Changes
+
+- cbd11fe: Exclude the local playground guide from the published package; the README links to it on GitHub.
+
 ## 0.3.1
 
 ### Patch Changes
