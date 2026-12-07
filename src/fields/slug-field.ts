@@ -7,6 +7,7 @@ import type {
   SlugifyFunction,
 } from "../types.js";
 import { generateSlugFromValue } from "./generate-slug.js";
+import { readLocaleSlugs } from "./read-locale-slugs.js";
 import { resolveAutoFromSource } from "./resolve-auto-from-source.js";
 import { documentPathIsPresent, resolveDocumentPath } from "./resolve-document-path.js";
 import { resolveSlugMode } from "./slug-mode.js";
@@ -38,16 +39,25 @@ const buildDraftPlaceholderSlug = (
   return `${DRAFT_PLACEHOLDER_PREFIX}${token}-${locale}`;
 };
 
+/**
+ * `locale`: the placeholder carries a `-<locale>` suffix. `inherited`: the slug is localized only
+ * through an ancestor, so placeholders written before that was recognized have no suffix and are
+ * still reserved. `none`: the slug is not localized.
+ */
+type PlaceholderScope = "inherited" | "locale" | "none";
+
 const isDraftPlaceholderSlug = (
   value: unknown,
   req: { locale?: string | null },
-  slugLocalized: boolean,
+  scope: PlaceholderScope,
   documentID?: unknown,
 ): value is string => {
   if (typeof value !== "string") return false;
   const locale =
     typeof req.locale === "string" && req.locale.trim() ? req.locale.trim() : "default";
-  const localeSuffix = slugLocalized ? `-${locale.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}` : "";
+  const escaped = locale.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const localeSuffix =
+    scope === "none" ? "" : scope === "locale" ? `-${escaped}` : `(?:-${escaped})?`;
   const uuid = "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
   const currentMarker = new RegExp(`^${DRAFT_PLACEHOLDER_PREFIX}${uuid}${localeSuffix}$`, "i");
   if (currentMarker.test(value)) return true;
@@ -57,9 +67,11 @@ const isDraftPlaceholderSlug = (
   const legacyRandomMarker = new RegExp(`^draft-${uuid}${localeSuffix}$`, "i");
   const legacyIDMarker =
     (typeof documentID === "string" && documentID) || typeof documentID === "number"
-      ? `draft-${String(documentID)}${slugLocalized ? `-${locale}` : ""}`
+      ? new RegExp(
+          `^draft-${String(documentID).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}${localeSuffix}$`,
+        )
       : undefined;
-  return legacyRandomMarker.test(value) || value === legacyIDMarker;
+  return legacyRandomMarker.test(value) || legacyIDMarker?.test(value) === true;
 };
 
 const produceSlugValue = async (
@@ -166,6 +178,11 @@ export const slugField = ({
             slugLocalized,
           );
 
+          const placeholderScope: PlaceholderScope = !effectiveLocalized
+            ? "none"
+            : slugLocalized
+              ? "locale"
+              : "inherited";
           const originalSlug =
             typeof priorValue === "string" && priorValue.trim() ? priorValue : undefined;
           const slugMode = modeToggle
@@ -188,29 +205,29 @@ export const slugField = ({
             sourceWasSubmitted && !Object.is(sourceValue, resolveDocumentPath(original, source));
           const isPlaceholder =
             previousStatus === "draft" &&
-            isDraftPlaceholderSlug(originalSlug, req, effectiveLocalized, original?.id);
-          // Direct localization stores `{ slug: { [locale]: value } }`; a localized ancestor
-          // stores `{ [locale]: { slug: value } }`.
-          const siblingLocales = siblingDocWithLocales as Record<string, unknown> | undefined;
-          const localizedSlugValues = field.localized
-            ? siblingLocales?.slug
-            : Object.fromEntries(
-                Object.entries(siblingLocales ?? {}).map(([localeCode, sibling]) => [
-                  localeCode,
-                  (sibling as Record<string, unknown> | null)?.slug,
-                ]),
-              );
-          const unpublishedLocalePlaceholder =
-            effectiveLocalized &&
-            isPublishing &&
-            localizedSlugValues !== null &&
-            typeof localizedSlugValues === "object" &&
-            !Array.isArray(localizedSlugValues) &&
-            Object.entries(localizedSlugValues as Record<string, unknown>).some(
-              ([localeCode, localizedSlug]) =>
-                localeCode !== locale &&
-                isDraftPlaceholderSlug(localizedSlug, { locale: localeCode }, true, original?.id),
-            );
+            isDraftPlaceholderSlug(originalSlug, req, placeholderScope, original?.id);
+          const localizedSlugValues =
+            effectiveLocalized && isPublishing
+              ? await readLocaleSlugs({
+                  entity: collection
+                    ? { kind: "collection", ...collection }
+                    : { kind: "global", ...(global as NonNullable<typeof global>) },
+                  id: original?.id,
+                  path: Array.isArray(path) ? path.map(String) : [],
+                  req,
+                  siblingDocWithLocales,
+                })
+              : {};
+          const unpublishedLocalePlaceholder = Object.entries(localizedSlugValues).some(
+            ([localeCode, localizedSlug]) =>
+              localeCode !== locale &&
+              isDraftPlaceholderSlug(
+                localizedSlug,
+                { locale: localeCode },
+                placeholderScope,
+                original?.id,
+              ),
+          );
 
           if (unpublishedLocalePlaceholder) {
             throw new ValidationError({
