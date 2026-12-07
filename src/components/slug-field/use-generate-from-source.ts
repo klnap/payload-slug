@@ -5,6 +5,7 @@ import { useCallback } from "react";
 
 import { generateSlugFromValue } from "../../fields/generate-slug.js";
 import {
+  isSlugEffectivelyLocalized,
   type SlugSchemaField,
   validateSlugSourceLocalization,
 } from "../../fields/validate-slug-source-localization.js";
@@ -54,7 +55,6 @@ export const useGenerateFromSource = ({
   const { config: payloadConfig, getEntityConfig } = useConfig();
   const { routes, serverURL } = payloadConfig;
   const localizationEnabled = Boolean(payloadConfig.localization);
-  const isSlugLocalized = slugLocalized === true || fieldLocalized === true;
 
   return useCallback(
     async (signal?: AbortSignal): Promise<GenerationResult> => {
@@ -63,11 +63,21 @@ export const useGenerateFromSource = ({
         : globalSlug
           ? getEntityConfig({ globalSlug })
           : null;
+      const schemaFields = (entityConfig?.fields ?? []) as SlugSchemaField[];
+      // Admin schema paths are prefixed with the entity slug; the schema helpers expect field paths.
+      const entitySlug = collectionSlug ?? globalSlug;
+      const fieldSegments = (schemaPath ?? "").split(".");
+      const slugPath = fieldSegments[0] === entitySlug ? fieldSegments.slice(1) : fieldSegments;
+      const isSlugLocalized = isSlugEffectivelyLocalized(
+        schemaFields,
+        slugPath,
+        slugLocalized === true || fieldLocalized === true,
+      );
       const configurationError = validateSlugSourceLocalization({
-        fields: (entityConfig?.fields ?? []) as SlugSchemaField[],
+        fields: schemaFields,
         localizationEnabled,
         slugLocalized,
-        slugPath: schemaPath ?? "",
+        slugPath,
         source,
       });
       if (configurationError) return { status: "error", reason: "configuration" };
@@ -159,8 +169,8 @@ export const useGenerateFromSource = ({
       id,
       getData,
       getDataByPath,
+      fieldLocalized,
       getEntityConfig,
-      isSlugLocalized,
       localeCode,
       localizationEnabled,
       schemaPath,

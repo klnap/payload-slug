@@ -12,6 +12,11 @@ export const readFormFieldValue = (
     return undefined;
   }
 
+  // Payload keys admin form state by full dotted path, e.g. `content.title`.
+  if (Object.hasOwn(fields, path)) {
+    return fields[path]?.value;
+  }
+
   let fieldMap: Record<string, FormFieldState> | undefined = fields;
   let data: unknown;
 

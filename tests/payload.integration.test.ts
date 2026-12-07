@@ -62,8 +62,84 @@ beforeAll(async () => {
           slugField({ source: "title", localized: true, modeToggle: true }),
         ],
       },
+      {
+        slug: "direct-localized",
+        versions: { drafts: true },
+        fields: [
+          { name: "title", type: "text", localized: true },
+          slugField({ source: "title", localized: true, modeToggle: true }),
+        ],
+      },
+      {
+        slug: "group-localized",
+        versions: { drafts: true },
+        fields: [
+          {
+            name: "content",
+            type: "group",
+            localized: true,
+            fields: [{ name: "title", type: "text" }, slugField({ source: "content.title" })],
+          },
+        ],
+      },
+      {
+        slug: "group-localized-auto",
+        versions: { drafts: true },
+        fields: [
+          {
+            name: "content",
+            type: "group",
+            localized: true,
+            fields: [
+              { name: "title", type: "text" },
+              slugField({ source: "content.title", modeToggle: true }),
+            ],
+          },
+        ],
+      },
+      {
+        slug: "tab-localized",
+        versions: { drafts: true },
+        fields: [
+          {
+            type: "tabs",
+            tabs: [
+              {
+                name: "content",
+                localized: true,
+                fields: [{ name: "title", type: "text" }, slugField({ source: "content.title" })],
+              },
+            ],
+          },
+        ],
+      },
+      {
+        slug: "group-in-group-localized",
+        versions: { drafts: true },
+        fields: [
+          {
+            name: "outer",
+            type: "group",
+            localized: true,
+            fields: [
+              {
+                name: "inner",
+                type: "group",
+                fields: [
+                  { name: "title", type: "text" },
+                  slugField({ source: "outer.inner.title" }),
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      {
+        slug: "not-localized",
+        fields: [{ name: "title", type: "text", localized: true }, slugField({ source: "title" })],
+      },
     ],
-    localization: { locales: ["en", "fr"], defaultLocale: "en", fallback: true },
+    localization: { locales: ["en", "fr", "de"], defaultLocale: "en", fallback: true },
   });
   payload = await getPayload({ config });
 });
@@ -579,4 +655,118 @@ describe("slugField with Payload and a real database", () => {
     });
     expect(changedFrench.slug).toBe("manuel-fr");
   });
+});
+
+type SlugDoc = {
+  id?: number | string;
+  slug?: string | null;
+  content?: { slug?: string | null } | null;
+  outer?: { inner?: { slug?: string | null } | null } | null;
+};
+
+describe("effective slug localization", () => {
+  const cases = [
+    ["direct field", "direct-localized", (v: string) => ({ title: v }), (d: SlugDoc) => d.slug],
+    [
+      "named group",
+      "group-localized",
+      (v: string) => ({ content: { title: v } }),
+      (d: SlugDoc) => d.content?.slug,
+    ],
+    [
+      "named tab",
+      "tab-localized",
+      (v: string) => ({ content: { title: v } }),
+      (d: SlugDoc) => d.content?.slug,
+    ],
+    [
+      "nested group",
+      "group-in-group-localized",
+      (v: string) => ({ outer: { inner: { title: v } } }),
+      (d: SlugDoc) => d.outer?.inner?.slug,
+    ],
+  ] as const;
+
+  for (const [label, collection, data, read] of cases) {
+    it(`uses German rules for a slug localized through a ${label}`, async () => {
+      const doc = await payload.create({
+        collection: collection as never,
+        locale: "de",
+        fallbackLocale: false,
+        data: data("Übung") as never,
+      });
+      expect(read(doc)).toBe("uebung");
+      const english = await payload.update({
+        collection: collection as never,
+        id: doc.id,
+        locale: "en",
+        fallbackLocale: false,
+        data: data("Übung") as never,
+      });
+      expect(read(english)).toBe("ubung");
+    });
+  }
+
+  it("keeps a truly non-localized slug independent of the request locale", async () => {
+    const doc = await payload.create({
+      collection: "not-localized",
+      locale: "de",
+      fallbackLocale: false,
+      data: { title: "Übung" },
+    });
+    expect(doc.slug).toBe("ubung");
+  });
+
+  it("treats draft placeholders as locale-scoped when localization is inherited", async () => {
+    const english = await payload.create({
+      collection: "group-localized-auto",
+      locale: "en",
+      draft: true,
+      data: {},
+    });
+    expect(english.content?.slug).toMatch(/^__payload-slug-draft__-[0-9a-f-]{36}-en$/);
+
+    // A localized-only placeholder is regenerated once its own locale supplies a source.
+    const completed = await payload.update({
+      collection: "group-localized-auto",
+      id: english.id,
+      locale: "en",
+      fallbackLocale: false,
+      draft: true,
+      data: { content: { title: "Übung" } },
+    });
+    expect(completed.content?.slug).toBe("ubung");
+  });
+
+  for (const [label, collection, build] of [
+    ["named group", "group-localized", (title?: string) => ({ content: { title } })],
+    ["named tab", "tab-localized", (title?: string) => ({ content: { title } })],
+  ] as const) {
+    it(`blocks publishing one locale while another locale of a ${label} holds a placeholder`, async () => {
+      const german = await payload.create({
+        collection,
+        locale: "de",
+        draft: true,
+        data: build() as never,
+      });
+      await payload.update({
+        collection,
+        id: german.id,
+        locale: "en",
+        fallbackLocale: false,
+        draft: true,
+        data: build("English title") as never,
+      });
+      const publish = payload.update({
+        collection,
+        id: german.id,
+        locale: "en",
+        fallbackLocale: false,
+        data: { _status: "published" } as never,
+      });
+      await expect(publish).rejects.toMatchObject({
+        data: { errors: [{ message: expect.stringContaining("Complete each draft locale") }] },
+      });
+    });
+  }
 });

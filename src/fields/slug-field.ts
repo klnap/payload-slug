@@ -11,6 +11,7 @@ import { resolveAutoFromSource } from "./resolve-auto-from-source.js";
 import { documentPathIsPresent, resolveDocumentPath } from "./resolve-document-path.js";
 import { resolveSlugMode } from "./slug-mode.js";
 import {
+  isSlugEffectivelyLocalized,
   type SlugSchemaField,
   validateSlugSourceLocalization,
 } from "./validate-slug-source-localization.js";
@@ -143,10 +144,12 @@ export const slugField = ({
                 ? undefined
                 : original?.slug;
           const fieldPath = Array.isArray(path) ? path.join(".") : "slug";
+          const schemaFields = (collection?.fields ?? global?.fields ?? []) as SlugSchemaField[];
+          const slugLocalized = localized || field.custom?.slugLocalized === true;
           const localizationError = validateSlugSourceLocalization({
-            fields: (collection?.fields ?? global?.fields ?? []) as SlugSchemaField[],
+            fields: schemaFields,
             localizationEnabled: Boolean(req.payload.config.localization),
-            slugLocalized: localized || field.custom?.slugLocalized === true,
+            slugLocalized,
             slugPath: schemaPath,
             source,
           });
@@ -155,6 +158,13 @@ export const slugField = ({
               errors: [{ message: localizationError, path: fieldPath }],
             });
           }
+
+          // A localized ancestor localizes the slug even when `localized` is false on the slug itself.
+          const effectiveLocalized = isSlugEffectivelyLocalized(
+            schemaFields,
+            schemaPath,
+            slugLocalized,
+          );
 
           const originalSlug =
             typeof priorValue === "string" && priorValue.trim() ? priorValue : undefined;
@@ -178,11 +188,20 @@ export const slugField = ({
             sourceWasSubmitted && !Object.is(sourceValue, resolveDocumentPath(original, source));
           const isPlaceholder =
             previousStatus === "draft" &&
-            isDraftPlaceholderSlug(originalSlug, req, localized, original?.id);
-          const localizedSlugValues = (siblingDocWithLocales as Record<string, unknown> | undefined)
-            ?.slug;
+            isDraftPlaceholderSlug(originalSlug, req, effectiveLocalized, original?.id);
+          // Direct localization stores `{ slug: { [locale]: value } }`; a localized ancestor
+          // stores `{ [locale]: { slug: value } }`.
+          const siblingLocales = siblingDocWithLocales as Record<string, unknown> | undefined;
+          const localizedSlugValues = field.localized
+            ? siblingLocales?.slug
+            : Object.fromEntries(
+                Object.entries(siblingLocales ?? {}).map(([localeCode, sibling]) => [
+                  localeCode,
+                  (sibling as Record<string, unknown> | null)?.slug,
+                ]),
+              );
           const unpublishedLocalePlaceholder =
-            localized &&
+            effectiveLocalized &&
             isPublishing &&
             localizedSlugValues !== null &&
             typeof localizedSlugValues === "object" &&
@@ -242,7 +261,7 @@ export const slugField = ({
               (value as string).replace(/\s+/g, "-"),
               operationData,
               req,
-              localized,
+              effectiveLocalized,
             );
 
             if (normalized?.trim()) return normalized;
@@ -258,7 +277,7 @@ export const slugField = ({
             sourceValue,
             operationData,
             req,
-            localized,
+            effectiveLocalized,
           );
 
           if (generated?.trim()) {
@@ -285,7 +304,7 @@ export const slugField = ({
               (value as string).replace(/\s+/g, "-"),
               operationData,
               req,
-              localized,
+              effectiveLocalized,
             );
             if (normalized?.trim()) return normalized;
             throw new ValidationError({
@@ -294,7 +313,8 @@ export const slugField = ({
           }
 
           if (operation === "create") {
-            if (currentStatus === "draft") return buildDraftPlaceholderSlug(req, localized);
+            if (currentStatus === "draft")
+              return buildDraftPlaceholderSlug(req, effectiveLocalized);
             throw new ValidationError({
               errors: [{ message: SLUG_EMPTY_MESSAGE, path: fieldPath }],
             });
