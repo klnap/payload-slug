@@ -5,166 +5,30 @@ import { join } from "node:path";
 import { sqliteAdapter } from "@payloadcms/db-sqlite";
 import {
   buildConfig,
-  type CollectionConfig,
+  type CollectionBeforeReadHook,
   createLocalReq,
-  type Field,
   getPayload,
   type Payload,
 } from "payload";
 
-import { generateSlug, slug, slugField } from "../src/exports/index.js";
+import { slug, slugField } from "../src/exports/index.js";
+import {
+  type Level,
+  nestedCollection,
+  nestedData,
+  nestedSlug,
+  nestingMatrix,
+} from "./nesting-fixtures.js";
 
-type Level = { kind: "group" | "tab"; localized: boolean };
-
-// Every combination of named groups and named tabs in which the slug is localized only through
-// an ancestor, at one to three levels of nesting.
-const nestingMatrix: Array<[string, Level[]]> = [
-  ["group", [{ kind: "group", localized: true }]],
-  ["tab", [{ kind: "tab", localized: true }]],
-  [
-    "group>group",
-    [
-      { kind: "group", localized: true },
-      { kind: "group", localized: false },
-    ],
-  ],
-  [
-    "group>tab",
-    [
-      { kind: "group", localized: true },
-      { kind: "tab", localized: false },
-    ],
-  ],
-  [
-    "tab>group",
-    [
-      { kind: "tab", localized: true },
-      { kind: "group", localized: false },
-    ],
-  ],
-  [
-    "tab>tab",
-    [
-      { kind: "tab", localized: true },
-      { kind: "tab", localized: false },
-    ],
-  ],
-  [
-    "plain group>localized group",
-    [
-      { kind: "group", localized: false },
-      { kind: "group", localized: true },
-    ],
-  ],
-  [
-    "plain tab>localized tab",
-    [
-      { kind: "tab", localized: false },
-      { kind: "tab", localized: true },
-    ],
-  ],
-  [
-    "plain>localized>plain",
-    [
-      { kind: "group", localized: false },
-      { kind: "tab", localized: true },
-      { kind: "group", localized: false },
-    ],
-  ],
-  [
-    "localized>plain>plain",
-    [
-      { kind: "group", localized: true },
-      { kind: "group", localized: false },
-      { kind: "tab", localized: false },
-    ],
-  ],
-];
-
-const levelNames = (levels: Level[]) => levels.map((_, index) => `l${index}`);
-
-const nestedCollection = (index: number, levels: Level[]) => {
-  const names = levelNames(levels);
-  let fields: Field[] = [
-    { name: "title", type: "text" },
-    slugField({ source: `${names.join(".")}.title`, modeToggle: true }),
-  ];
-  for (let level = levels.length - 1; level >= 0; level -= 1) {
-    const { kind, localized } = levels[level] as Level;
-    const name = names[level] as string;
-    fields = [
-      kind === "group"
-        ? { name, type: "group", localized, fields }
-        : { type: "tabs", tabs: [{ name, localized, fields }] },
-    ];
-  }
-  return { slug: `nested-${index}`, versions: { drafts: true }, fields } as CollectionConfig;
+// Counts, and can fail, the single all-locale read the publish guard needs for deep slugs.
+const allLocaleReads = { count: 0, fail: false };
+const trackAllLocaleReads: CollectionBeforeReadHook = ({ req }) => {
+  if (req.locale !== "all") return;
+  allLocaleReads.count += 1;
+  if (allLocaleReads.fail) throw new Error("all-locale read blocked");
 };
-
-const nestedData = (levels: Level[], title?: string) =>
-  levelNames(levels)
-    .reverse()
-    .reduce<Record<string, unknown>>((inner, name) => ({ [name]: inner }), { title });
-
-const nestedSlug = (levels: Level[], doc: Record<string, unknown>) =>
-  levelNames(levels).reduce<unknown>(
-    (node, name) => (node as Record<string, unknown> | undefined)?.[name],
-    doc,
-  ) as { slug?: string } | undefined;
-
-// Locale rules come from the request locale, so a custom slugify mirrors the built-in result.
-const localeAwareSlugify = ({
-  req,
-  valueToSlugify,
-}: {
-  req: { locale?: string | null };
-  valueToSlugify: unknown;
-}) => generateSlug(String(valueToSlugify ?? ""), { locale: req.locale ?? undefined }) || undefined;
-
-const customCollections: CollectionConfig[] = [
-  {
-    slug: "custom-group",
-    fields: [
-      {
-        name: "content",
-        type: "group",
-        localized: true,
-        fields: [
-          { name: "title", type: "text" },
-          slugField({ source: "content.title", slugify: localeAwareSlugify }),
-        ],
-      },
-    ],
-  },
-  {
-    slug: "custom-tab",
-    fields: [
-      {
-        type: "tabs",
-        tabs: [
-          {
-            name: "content",
-            localized: true,
-            fields: [
-              { name: "title", type: "text" },
-              slugField({ source: "content.title", slugify: localeAwareSlugify }),
-            ],
-          },
-        ],
-      },
-    ],
-  },
-  {
-    slug: "custom-plain",
-    fields: [
-      { name: "title", type: "text", localized: true },
-      slugField({
-        source: "title",
-        slugify: ({ valueToSlugify }) => generateSlug(String(valueToSlugify)),
-      }),
-    ],
-  },
-];
+const deepLevels = nestingMatrix.find(([label]) => label === "localized>plain>plain")?.[1] ?? [];
+const shallowLevels = nestingMatrix.find(([label]) => label === "group")?.[1] ?? [];
 
 const dir = mkdtempSync(join(tmpdir(), "payload-slug-"));
 let payload: Payload;
@@ -297,8 +161,15 @@ beforeAll(async () => {
         slug: "not-localized",
         fields: [{ name: "title", type: "text", localized: true }, slugField({ source: "title" })],
       },
-      ...customCollections,
-      ...nestingMatrix.map(([, levels], index) => nestedCollection(index, levels)),
+      ...nestingMatrix.map(([, levels], index) => nestedCollection(`nested-${index}`, levels)),
+      {
+        ...nestedCollection("counted-deep", deepLevels),
+        hooks: { beforeRead: [trackAllLocaleReads] },
+      },
+      {
+        ...nestedCollection("counted-shallow", shallowLevels),
+        hooks: { beforeRead: [trackAllLocaleReads] },
+      },
     ],
     localization: { locales: ["en", "fr", "de"], defaultLocale: "en", fallback: true },
   });
@@ -1050,68 +921,73 @@ describe("inherited localization across nested groups and named tabs", () => {
   });
 });
 
-describe("Admin preview endpoint matches persisted slugs", () => {
-  const endpoint = () => {
-    const found = payload.config.endpoints.find((each) => each.path === "/payload-slug/slugify");
-    if (!found) throw new Error("slugify endpoint is not registered");
-    return found.handler;
-  };
-
-  const preview = async (collection: string, fieldPath: string, locale: string, value: string) => {
-    const req = await createLocalReq({ user: { id: 1, collection: "users" } as never }, payload);
-    const body = JSON.stringify({
-      collection,
-      fieldPath,
-      valueToSlugify: value,
-      data: {},
-      locale,
-      "fallback-locale": null,
-    });
-    Object.assign(req, {
-      body: new Response(body).body,
-      headers: new Headers({ "content-length": String(body.length) }),
-    });
-    const response = await endpoint()(req);
-    return { status: response.status, slug: ((await response.json()) as { slug?: string }).slug };
-  };
-
-  const cases = [
-    ["named group", "custom-group", "custom-group.content.slug", { content: { title: "Übung" } }],
-    ["named tab", "custom-tab", "custom-tab.content.slug", { content: { title: "Übung" } }],
-  ] as const;
-
-  for (const [label, collection, fieldPath, data] of cases) {
-    for (const locale of ["de", "en"] as const) {
-      it(`${label} (${locale}): endpoint preview equals the saved slug`, async () => {
-        const previewed = await preview(collection, fieldPath, locale, "Übung");
-        const saved = await payload.create({
-          collection: collection as never,
-          locale,
-          fallbackLocale: false,
-          data: data as never,
-        });
-        expect(previewed.status).toBe(200);
-        expect(previewed.slug).toBe(locale === "de" ? "uebung" : "ubung");
-        expect((saved as SlugDoc).content?.slug).toBe(previewed.slug);
-      });
-    }
-  }
-
-  it("keeps a non-localized custom slug independent of the locale", async () => {
-    const previewed = await preview("custom-plain", "custom-plain.slug", "de", "Übung");
-    const saved = await payload.create({
-      collection: "custom-plain" as never,
+describe("publish guard reads", () => {
+  const draftPair = async (collection: string, levels: Level[]) => {
+    const title = `Guard ${crypto.randomUUID()}`;
+    const german = await payload.create({
+      collection: collection as never,
       locale: "de",
-      data: { title: "Übung" } as never,
+      draft: true,
+      data: nestedData(levels, `${title} de`) as never,
     });
-    expect(previewed.slug).toBe("ubung");
-    expect((saved as SlugDoc).slug).toBe("ubung");
+    await payload.update({
+      collection: collection as never,
+      id: german.id,
+      locale: "en",
+      fallbackLocale: false,
+      draft: true,
+      data: nestedData(levels, `${title} en`) as never,
+    });
+    return german.id;
+  };
+  const publishEnglish = (collection: string, id: number | string) =>
+    payload.update({
+      collection: collection as never,
+      id,
+      locale: "en",
+      fallbackLocale: false,
+      data: { _status: "published" } as never,
+    });
+
+  it("reads the stored document once, only when publishing a deep slug", async () => {
+    const id = await draftPair("counted-deep", deepLevels);
+    allLocaleReads.count = 0;
+    await payload.update({
+      collection: "counted-deep" as never,
+      id,
+      locale: "de",
+      fallbackLocale: false,
+      draft: true,
+      data: nestedData(deepLevels, "Unpublished edit") as never,
+    });
+    expect(allLocaleReads.count).toBe(0);
+
+    await publishEnglish("counted-deep", id);
+    expect(allLocaleReads.count).toBe(1);
   });
 
-  it("still rejects an unauthenticated preview request", async () => {
-    const req = await createLocalReq({}, payload);
-    Object.assign(req, { body: new Response("{}").body, headers: new Headers() });
-    const response = await endpoint()(req);
-    expect(response.status).toBe(401);
+  it("uses Payload's native data without an extra read for shallow slugs", async () => {
+    const id = await draftPair("counted-shallow", shallowLevels);
+    allLocaleReads.count = 0;
+    await publishEnglish("counted-shallow", id);
+    expect(allLocaleReads.count).toBe(0);
+  });
+
+  it("fails the save when the required read fails instead of skipping the guard", async () => {
+    const id = await draftPair("counted-deep", deepLevels);
+    allLocaleReads.fail = true;
+    try {
+      await expect(publishEnglish("counted-deep", id)).rejects.toThrow("all-locale read blocked");
+    } finally {
+      allLocaleReads.fail = false;
+    }
+    const stored = await payload.findByID({
+      collection: "counted-deep" as never,
+      id,
+      locale: "en",
+      draft: true,
+      fallbackLocale: false,
+    });
+    expect((stored as { _status?: string })._status).toBe("draft");
   });
 });

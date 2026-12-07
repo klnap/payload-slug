@@ -4,12 +4,9 @@ import { toast, useConfig, useDocumentInfo, useForm, useLocale } from "@payloadc
 import { useCallback } from "react";
 
 import { generateSlugFromValue } from "../../fields/generate-slug.js";
-import {
-  isSlugEffectivelyLocalized,
-  type SlugSchemaField,
-  validateSlugSourceLocalization,
-} from "../../fields/validate-slug-source-localization.js";
+import type { SlugSchemaField } from "../../fields/validate-slug-source-localization.js";
 import { SLUGIFY_ENDPOINT_PATH } from "../../server/slugify-endpoint.js";
+import { resolvePreviewContext } from "./resolve-preview-context.js";
 
 type Args = {
   source: string;
@@ -63,21 +60,13 @@ export const useGenerateFromSource = ({
         : globalSlug
           ? getEntityConfig({ globalSlug })
           : null;
-      const schemaFields = (entityConfig?.fields ?? []) as SlugSchemaField[];
-      // Admin schema paths are prefixed with the entity slug; the schema helpers expect field paths.
-      const entitySlug = collectionSlug ?? globalSlug;
-      const fieldSegments = (schemaPath ?? "").split(".");
-      const slugPath = fieldSegments[0] === entitySlug ? fieldSegments.slice(1) : fieldSegments;
-      const isSlugLocalized = isSlugEffectivelyLocalized(
-        schemaFields,
-        slugPath,
-        slugLocalized === true || fieldLocalized === true,
-      );
-      const configurationError = validateSlugSourceLocalization({
-        fields: schemaFields,
+      const { configurationError, isSlugLocalized } = resolvePreviewContext({
+        entitySlug: collectionSlug ?? globalSlug,
+        fieldLocalized,
+        fields: (entityConfig?.fields ?? []) as SlugSchemaField[],
         localizationEnabled,
+        schemaPath,
         slugLocalized,
-        slugPath,
         source,
       });
       if (configurationError) return { status: "error", reason: "configuration" };
