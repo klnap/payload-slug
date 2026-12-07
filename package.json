@@ -56,6 +56,7 @@
     "format:write": "biome format --write .",
     "knip": "bun run build && PAYLOAD_SECRET=knip-static-analysis knip",
     "verify:package": "publint --strict && attw --profile esm-only --pack .",
+    "audit:release-toolchain": "node scripts/release-toolchain-audit.mjs",
     "check": "bun run format && bun run lint && bun run typecheck && bun run knip && bun test && bun run verify:package",
     "changeset": "changeset",
     "changeset:version": "changeset version",

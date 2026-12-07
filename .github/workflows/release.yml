@@ -99,13 +99,16 @@ jobs:
           node-version: 24
           package-manager-cache: false
 
-      - name: Record Node and external npm toolchain versions
+      - name: Install the pinned npm CLI outside the project
+        env:
+          RELEASE_NPM_PREFIX: ${{ runner.temp }}/release-npm
         run: |
-          node --version
-          npm --version
-          NPM_CLI="$(readlink -f "$(command -v npm)")"
-          NPM_ROOT="$(dirname "$(dirname "$NPM_CLI")")"
-          NPM_ROOT="$NPM_ROOT" node -e 'const path = require("node:path"); const root = process.env.NPM_ROOT; const npm = require(path.join(root, "package.json")); const tar = require(path.join(root, "node_modules/tar/package.json")); console.log("External npm " + npm.version + "; bundled tar " + tar.version);'
+          npm install --prefix "$RELEASE_NPM_PREFIX" --ignore-scripts --no-audit --no-fund npm@12.2.3
+          echo "$RELEASE_NPM_PREFIX/node_modules/.bin" >> "$GITHUB_PATH"
+          test "$("$RELEASE_NPM_PREFIX/node_modules/.bin/npm" --version)" = "12.2.3"
+
+      - name: Audit the release toolchain
+        run: node scripts/release-toolchain-audit.mjs "$RUNNER_TEMP/release-npm"
 
       - run: bun audit --audit-level=high
 
@@ -249,13 +252,16 @@ jobs:
           node-version: 24
           package-manager-cache: false
 
-      - name: Record Node and external npm toolchain versions
+      - name: Install the pinned npm CLI outside the project
+        env:
+          RELEASE_NPM_PREFIX: ${{ runner.temp }}/release-npm
         run: |
-          node --version
-          npm --version
-          NPM_CLI="$(readlink -f "$(command -v npm)")"
-          NPM_ROOT="$(dirname "$(dirname "$NPM_CLI")")"
-          NPM_ROOT="$NPM_ROOT" node -e 'const path = require("node:path"); const root = process.env.NPM_ROOT; const npm = require(path.join(root, "package.json")); const tar = require(path.join(root, "node_modules/tar/package.json")); console.log("External npm " + npm.version + "; bundled tar " + tar.version);'
+          npm install --prefix "$RELEASE_NPM_PREFIX" --ignore-scripts --no-audit --no-fund npm@12.2.3
+          echo "$RELEASE_NPM_PREFIX/node_modules/.bin" >> "$GITHUB_PATH"
+          test "$("$RELEASE_NPM_PREFIX/node_modules/.bin/npm" --version)" = "12.2.3"
+
+      - name: Audit the release toolchain
+        run: node scripts/release-toolchain-audit.mjs "$RUNNER_TEMP/release-npm"
 
       - uses: changesets/action/publish@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
         id: publish
@@ -295,13 +301,16 @@ jobs:
           node-version: 24
           package-manager-cache: false
 
-      - name: Record Node and external npm toolchain versions
+      - name: Install the pinned npm CLI outside the project
+        env:
+          RELEASE_NPM_PREFIX: ${{ runner.temp }}/release-npm
         run: |
-          node --version
-          npm --version
-          NPM_CLI="$(readlink -f "$(command -v npm)")"
-          NPM_ROOT="$(dirname "$(dirname "$NPM_CLI")")"
-          NPM_ROOT="$NPM_ROOT" node -e 'const path = require("node:path"); const root = process.env.NPM_ROOT; const npm = require(path.join(root, "package.json")); const tar = require(path.join(root, "node_modules/tar/package.json")); console.log("External npm " + npm.version + "; bundled tar " + tar.version);'
+          npm install --prefix "$RELEASE_NPM_PREFIX" --ignore-scripts --no-audit --no-fund npm@12.2.3
+          echo "$RELEASE_NPM_PREFIX/node_modules/.bin" >> "$GITHUB_PATH"
+          test "$("$RELEASE_NPM_PREFIX/node_modules/.bin/npm" --version)" = "12.2.3"
+
+      - name: Audit the release toolchain
+        run: node scripts/release-toolchain-audit.mjs "$RUNNER_TEMP/release-npm"
 
       # Publication can be accepted before npm serves the packument and provenance. The wait never republishes.
       - run: node scripts/await-registry.mjs
@@ -335,13 +344,16 @@ jobs:
           node-version: 24
           package-manager-cache: false
 
-      - name: Record Node and external npm toolchain versions
+      - name: Install the pinned npm CLI outside the project
+        env:
+          RELEASE_NPM_PREFIX: ${{ runner.temp }}/release-npm
         run: |
-          node --version
-          npm --version
-          NPM_CLI="$(readlink -f "$(command -v npm)")"
-          NPM_ROOT="$(dirname "$(dirname "$NPM_CLI")")"
-          NPM_ROOT="$NPM_ROOT" node -e 'const path = require("node:path"); const root = process.env.NPM_ROOT; const npm = require(path.join(root, "package.json")); const tar = require(path.join(root, "node_modules/tar/package.json")); console.log("External npm " + npm.version + "; bundled tar " + tar.version);'
+          npm install --prefix "$RELEASE_NPM_PREFIX" --ignore-scripts --no-audit --no-fund npm@12.2.3
+          echo "$RELEASE_NPM_PREFIX/node_modules/.bin" >> "$GITHUB_PATH"
+          test "$("$RELEASE_NPM_PREFIX/node_modules/.bin/npm" --version)" = "12.2.3"
+
+      - name: Audit the release toolchain
+        run: node scripts/release-toolchain-audit.mjs "$RUNNER_TEMP/release-npm"
 
       - run: node scripts/await-registry.mjs
 

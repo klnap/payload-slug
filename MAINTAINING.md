@@ -107,12 +107,13 @@ CodeQL, and immutable releases are enabled. Dependabot alerts are disabled; Reno
 digests, and leaves security and runtime dependency updates for review. The repository currently
 allows all Actions but requires action SHA pinning.
 
-The package also retains its `security` required check, which runs `bun audit --audit-level=high` and
-zizmor; release verification repeats the audit. There are no audit exceptions. Compatible fixes are
-applied through `package.json` `overrides` (currently `dompurify`, `happy-dom` and `esbuild`); remove
-an override once the upstream dependency ships the fixed version. An unavoidable upstream advisory
-must be reported to the owner rather than suppressed. Release workflows use the npm that ships with
-Node.js and record its version and bundled `tar`; see `SECURITY.md` for the current assessment.
+The package also retains its `security` required check, which runs `bun audit --audit-level=high` on the
+project and zizmor. Release workflows also run `node scripts/release-toolchain-audit.mjs` on the npm CLI they
+install outside the project. The only exception is the release-toolchain tar exception in
+`scripts/release-toolchain-audit-policy.mjs`, which expires on its recorded date and is documented in
+`SECURITY.md`. Compatible fixes are applied through `package.json` `overrides` (currently `dompurify`,
+`happy-dom` and `esbuild`); remove an override once the upstream dependency ships the fixed version. Do not
+extend the exception without owner approval.
 
 ## Extraction history
 
