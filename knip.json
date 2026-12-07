@@ -8,8 +8,7 @@
         "scripts/build-dev.ts",
         "scripts/benchmark-slug.ts"
       ],
-      "project": ["src/**/*.{ts,tsx}", "tests/**/*.{ts,tsx}", "scripts/**/*.{ts,tsx,mjs}"],
-      "ignoreDependencies": ["npm"]
+      "project": ["src/**/*.{ts,tsx}", "tests/**/*.{ts,tsx}", "scripts/**/*.{ts,tsx,mjs}"]
     },
     "example/payload": {
       "project": ["src/**/*.{ts,tsx}", "scripts/**/*.ts"]
