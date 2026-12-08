@@ -130,12 +130,33 @@ const config = await buildConfig({
   secret: "s",
   plugins: [slug()],
   db: sqliteAdapter({ client: { url: "file:./smoke.db" }, push: true }),
-  collections: [{ slug: "pages", fields: [{ name: "title", type: "text" }, slugField({ source: "title" })] }],
+  localization: { locales: ["en", "de"], defaultLocale: "en" },
+  collections: [
+    { slug: "pages", fields: [{ name: "title", type: "text" }, slugField({ source: "title" })] },
+    {
+      slug: "localized-pages",
+      fields: [
+        {
+          name: "content",
+          type: "group",
+          localized: true,
+          fields: [{ name: "title", type: "text" }, slugField({ source: "content.title" })],
+        },
+      ],
+    },
+  ],
 });
 assert.ok(config.endpoints.some((endpoint) => endpoint.path === "/payload-slug/slugify"));
 const payload = await getPayload({ config });
 const doc = await payload.create({ collection: "pages", data: { title: "Smoke Test" } });
 assert.equal(doc.slug, "smoke-test");
+// A slug localized only through its group follows the locale-aware rules of that locale.
+const german = await payload.create({
+  collection: "localized-pages",
+  locale: "de",
+  data: { content: { title: "Übung" } },
+});
+assert.equal(german.content.slug, "uebung");
 await payload.destroy();
 console.log("consumer smoke OK");
 process.exit(0);

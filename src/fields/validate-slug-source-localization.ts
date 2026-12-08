@@ -69,6 +69,26 @@ const resolveSchemaPath = (
   return undefined;
 };
 
+/** Slug localization as Payload stores it: its own `localized` flag or any localized ancestor. */
+export const isSlugEffectivelyLocalized = (
+  fields: SlugSchemaField[],
+  slugPath: string | string[],
+  slugLocalized: boolean,
+): boolean => {
+  const resolved = resolveSchemaPath(fields, slugSegments(slugPath));
+  return (
+    slugLocalized ||
+    (resolved !== undefined && "effectivelyLocalized" in resolved
+      ? resolved.effectivelyLocalized
+      : false)
+  );
+};
+
+const slugSegments = (slugPath: string | string[]): string[] =>
+  (Array.isArray(slugPath) ? slugPath : slugPath.split("."))
+    .filter(Boolean)
+    .filter((segment) => !/^_index-\d+$/.test(segment));
+
 export const validateSlugSourceLocalization = ({
   fields,
   localizationEnabled,
@@ -82,10 +102,7 @@ export const validateSlugSourceLocalization = ({
   slugPath: string | string[];
   source: string;
 }): string | undefined => {
-  const slugSegments = (Array.isArray(slugPath) ? slugPath : slugPath.split("."))
-    .filter(Boolean)
-    .filter((segment) => !/^_index-\d+$/.test(segment));
-  const resolvedSlug = resolveSchemaPath(fields, slugSegments);
+  const resolvedSlug = resolveSchemaPath(fields, slugSegments(slugPath));
 
   if (!resolvedSlug || "unsupported" in resolvedSlug) {
     return `Slug field path "${Array.isArray(slugPath) ? slugPath.join(".") : slugPath}" does not exist in this schema.`;

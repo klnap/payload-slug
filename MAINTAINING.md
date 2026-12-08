@@ -107,16 +107,13 @@ CodeQL, and immutable releases are enabled. Dependabot alerts are disabled; Reno
 digests, and leaves security and runtime dependency updates for review. The repository currently
 allows all Actions but requires action SHA pinning.
 
-The package also retains its `security` required check, which runs
-`bun scripts/security-exception.ts` and zizmor. The current 0.2.10 exception is limited to the exact
-19 high-severity findings, versions,
-and dependency paths in `security/exceptions/0.2.10.json`; the five moderate findings remain outside
-the exception. The check compares the complete live Bun audit result, lockfile paths, retained raw
-report, and advisory inventory before producing IDs for the pull-request dependency review. It fails
-on drift or after the 14-day expiry. Remove the exception immediately when a compatible upstream fix
-is available; without an exception file, the normal high-severity audit runs. Do not copy this
-exception into another release. Keep this check until the repository's required status checks are
-deliberately updated.
+The package also retains its `security` required check, which runs `bun audit --audit-level=high` on the
+project and zizmor. Release workflows also run `node scripts/release-toolchain-audit.mjs` on the npm CLI they
+install outside the project. The only exception is the release-toolchain tar exception in
+`scripts/release-toolchain-audit-policy.mjs`, which expires on its recorded date and is documented in
+`SECURITY.md`. Compatible fixes are applied through `package.json` `overrides` (currently `dompurify`,
+`happy-dom` and `esbuild`); remove an override once the upstream dependency ships the fixed version. Do not
+extend the exception without owner approval.
 
 ## Extraction history
 

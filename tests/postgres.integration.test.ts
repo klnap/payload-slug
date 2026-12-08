@@ -24,7 +24,7 @@ beforeAll(async () => {
     plugins: [slug()],
     db: postgresAdapter({ pool: { connectionString: databaseURL, max: 4 }, push: true }),
     typescript: { autoGenerate: false },
-    localization: { locales: ["en", "fr"], defaultLocale: "en", fallback: true },
+    localization: { locales: ["en", "fr", "de"], defaultLocale: "en", fallback: true },
     collections: [
       {
         slug: "pages",
@@ -83,6 +83,32 @@ beforeAll(async () => {
             source: "title",
             slugify: async ({ valueToSlugify, req }) => `${req.locale}-${String(valueToSlugify)}`,
           }),
+        ],
+      },
+      {
+        // The slug is localized only through `outer`, two levels below the locale boundary.
+        slug: "inherited-localized",
+        versions: { drafts: true },
+        fields: [
+          {
+            name: "outer",
+            type: "group",
+            localized: true,
+            fields: [
+              {
+                type: "tabs",
+                tabs: [
+                  {
+                    name: "inner",
+                    fields: [
+                      { name: "title", type: "text" },
+                      slugField({ source: "outer.inner.title", modeToggle: true }),
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
         ],
       },
     ],
@@ -540,4 +566,125 @@ describe("Payload PostgreSQL slug integration", () => {
       ).rejects.toBeInstanceOf(Forbidden);
     },
   );
+
+  describe("inherited localization", () => {
+    const content = (title?: string, extra: Record<string, unknown> = {}) => ({
+      outer: { inner: { title, ...extra } },
+    });
+    const slugOf = (doc: unknown) =>
+      (doc as { outer?: { inner?: { slug?: string } } }).outer?.inner?.slug;
+    const mustPayload = () => {
+      if (!payload) throw new Error("PAYLOAD_TEST_POSTGRES_URL is required");
+      return payload;
+    };
+
+    postgresTest("applies German slug rules only to the localized value", async () => {
+      const db = mustPayload();
+      const german = await db.create({
+        collection: "inherited-localized" as never,
+        locale: "de",
+        fallbackLocale: false,
+        data: content(`Übung ${runID}`) as never,
+      });
+      expect(slugOf(german)).toBe(`uebung-${runID}`);
+      const english = await db.update({
+        collection: "inherited-localized" as never,
+        id: german.id,
+        locale: "en",
+        fallbackLocale: false,
+        data: content(`Übung ${runID}`) as never,
+      });
+      expect(slugOf(english)).toBe(`ubung-${runID}`);
+    });
+
+    postgresTest("blocks publishing while another locale holds a placeholder", async () => {
+      const db = mustPayload();
+      const draft = await db.create({
+        collection: "inherited-localized" as never,
+        locale: "de",
+        draft: true,
+        data: content() as never,
+      });
+      await db.update({
+        collection: "inherited-localized" as never,
+        id: draft.id,
+        locale: "en",
+        fallbackLocale: false,
+        draft: true,
+        data: content(`Guard ${runID}`) as never,
+      });
+      const publish = () =>
+        db.update({
+          collection: "inherited-localized" as never,
+          id: draft.id,
+          locale: "en",
+          fallbackLocale: false,
+          data: { _status: "published" } as never,
+        });
+      await expect(publish()).rejects.toMatchObject({
+        data: { errors: [{ message: expect.stringContaining("Complete each draft locale") }] },
+      });
+      await db.update({
+        collection: "inherited-localized" as never,
+        id: draft.id,
+        locale: "de",
+        fallbackLocale: false,
+        draft: true,
+        data: content(`Wächter ${runID}`) as never,
+      });
+      expect(slugOf(await publish())).toBe(`guard-${runID}`);
+    });
+
+    postgresTest("still reserves placeholders written before inherited localization", async () => {
+      const db = mustPayload();
+      const draft = await db.create({
+        collection: "inherited-localized" as never,
+        locale: "en",
+        draft: true,
+        data: content() as never,
+      });
+      const req = await createLocalReq({ locale: "en" }, db);
+      const versions = await db.db.findVersions({
+        collection: "inherited-localized" as never,
+        limit: 1,
+        locale: "en",
+        req,
+        sort: "-updatedAt",
+        where: { parent: { equals: draft.id } },
+      });
+      const latest = JSON.parse(JSON.stringify(versions.docs[0]));
+      await db.db.updateVersion({
+        collection: "inherited-localized" as never,
+        id: latest.id,
+        locale: "en",
+        req,
+        versionData: {
+          ...latest,
+          version: {
+            ...latest.version,
+            outer: {
+              en: {
+                ...latest.version.outer,
+                inner: {
+                  ...latest.version.outer.inner,
+                  slug: `__payload-slug-draft__-${crypto.randomUUID()}`,
+                },
+              },
+            },
+          },
+        } as never,
+      });
+      await expect(
+        db.update({
+          collection: "inherited-localized" as never,
+          id: draft.id,
+          locale: "en",
+          fallbackLocale: false,
+          data: { ...content(undefined, { slugMode: "manual" }), _status: "published" } as never,
+        }),
+      ).rejects.toMatchObject({
+        data: { errors: [{ message: expect.stringContaining("temporary draft slug") }] },
+      });
+    });
+  });
 });

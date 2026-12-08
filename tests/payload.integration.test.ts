@@ -3,9 +3,32 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sqliteAdapter } from "@payloadcms/db-sqlite";
-import { buildConfig, getPayload, type Payload } from "payload";
+import {
+  buildConfig,
+  type CollectionBeforeReadHook,
+  createLocalReq,
+  getPayload,
+  type Payload,
+} from "payload";
 
 import { slug, slugField } from "../src/exports/index.js";
+import {
+  type Level,
+  nestedCollection,
+  nestedData,
+  nestedSlug,
+  nestingMatrix,
+} from "./nesting-fixtures.js";
+
+// Counts, and can fail, the single all-locale read the publish guard needs for deep slugs.
+const allLocaleReads = { count: 0, fail: false };
+const trackAllLocaleReads: CollectionBeforeReadHook = ({ req }) => {
+  if (req.locale !== "all") return;
+  allLocaleReads.count += 1;
+  if (allLocaleReads.fail) throw new Error("all-locale read blocked");
+};
+const deepLevels = nestingMatrix.find(([label]) => label === "localized>plain>plain")?.[1] ?? [];
+const shallowLevels = nestingMatrix.find(([label]) => label === "group")?.[1] ?? [];
 
 const dir = mkdtempSync(join(tmpdir(), "payload-slug-"));
 let payload: Payload;
@@ -62,8 +85,93 @@ beforeAll(async () => {
           slugField({ source: "title", localized: true, modeToggle: true }),
         ],
       },
+      {
+        slug: "direct-localized",
+        versions: { drafts: true },
+        fields: [
+          { name: "title", type: "text", localized: true },
+          slugField({ source: "title", localized: true, modeToggle: true }),
+        ],
+      },
+      {
+        slug: "group-localized",
+        versions: { drafts: true },
+        fields: [
+          {
+            name: "content",
+            type: "group",
+            localized: true,
+            fields: [{ name: "title", type: "text" }, slugField({ source: "content.title" })],
+          },
+        ],
+      },
+      {
+        slug: "group-localized-auto",
+        versions: { drafts: true },
+        fields: [
+          {
+            name: "content",
+            type: "group",
+            localized: true,
+            fields: [
+              { name: "title", type: "text" },
+              slugField({ source: "content.title", modeToggle: true }),
+            ],
+          },
+        ],
+      },
+      {
+        slug: "tab-localized",
+        versions: { drafts: true },
+        fields: [
+          {
+            type: "tabs",
+            tabs: [
+              {
+                name: "content",
+                localized: true,
+                fields: [{ name: "title", type: "text" }, slugField({ source: "content.title" })],
+              },
+            ],
+          },
+        ],
+      },
+      {
+        slug: "group-in-group-localized",
+        versions: { drafts: true },
+        fields: [
+          {
+            name: "outer",
+            type: "group",
+            localized: true,
+            fields: [
+              {
+                name: "inner",
+                type: "group",
+                fields: [
+                  { name: "title", type: "text" },
+                  slugField({ source: "outer.inner.title" }),
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      {
+        slug: "not-localized",
+        fields: [{ name: "title", type: "text", localized: true }, slugField({ source: "title" })],
+      },
+      ...nestingMatrix.map(([, levels], index) => nestedCollection(`nested-${index}`, levels)),
+      {
+        ...nestedCollection("counted-deep", deepLevels),
+        hooks: { beforeRead: [trackAllLocaleReads] },
+      },
+      {
+        ...nestedCollection("counted-shallow", shallowLevels),
+        hooks: { beforeRead: [trackAllLocaleReads] },
+      },
     ],
-    localization: { locales: ["en", "fr"], defaultLocale: "en", fallback: true },
+    localization: { locales: ["en", "fr", "de"], defaultLocale: "en", fallback: true },
   });
   payload = await getPayload({ config });
 });
@@ -578,5 +686,308 @@ describe("slugField with Payload and a real database", () => {
       data: { title: "Second French title" },
     });
     expect(changedFrench.slug).toBe("manuel-fr");
+  });
+});
+
+type SlugDoc = {
+  id?: number | string;
+  slug?: string | null;
+  content?: { slug?: string | null } | null;
+  outer?: { inner?: { slug?: string | null } | null } | null;
+};
+
+describe("effective slug localization", () => {
+  const cases = [
+    ["direct field", "direct-localized", (v: string) => ({ title: v }), (d: SlugDoc) => d.slug],
+    [
+      "named group",
+      "group-localized",
+      (v: string) => ({ content: { title: v } }),
+      (d: SlugDoc) => d.content?.slug,
+    ],
+    [
+      "named tab",
+      "tab-localized",
+      (v: string) => ({ content: { title: v } }),
+      (d: SlugDoc) => d.content?.slug,
+    ],
+    [
+      "nested group",
+      "group-in-group-localized",
+      (v: string) => ({ outer: { inner: { title: v } } }),
+      (d: SlugDoc) => d.outer?.inner?.slug,
+    ],
+  ] as const;
+
+  for (const [label, collection, data, read] of cases) {
+    it(`uses German rules for a slug localized through a ${label}`, async () => {
+      const doc = await payload.create({
+        collection: collection as never,
+        locale: "de",
+        fallbackLocale: false,
+        data: data("Übung") as never,
+      });
+      expect(read(doc)).toBe("uebung");
+      const english = await payload.update({
+        collection: collection as never,
+        id: doc.id,
+        locale: "en",
+        fallbackLocale: false,
+        data: data("Übung") as never,
+      });
+      expect(read(english)).toBe("ubung");
+    });
+  }
+
+  it("keeps a truly non-localized slug independent of the request locale", async () => {
+    const doc = await payload.create({
+      collection: "not-localized",
+      locale: "de",
+      fallbackLocale: false,
+      data: { title: "Übung" },
+    });
+    expect(doc.slug).toBe("ubung");
+  });
+
+  it("treats draft placeholders as locale-scoped when localization is inherited", async () => {
+    const english = await payload.create({
+      collection: "group-localized-auto",
+      locale: "en",
+      draft: true,
+      data: {},
+    });
+    expect(english.content?.slug).toMatch(/^__payload-slug-draft__-[0-9a-f-]{36}-en$/);
+
+    // A localized-only placeholder is regenerated once its own locale supplies a source.
+    const completed = await payload.update({
+      collection: "group-localized-auto",
+      id: english.id,
+      locale: "en",
+      fallbackLocale: false,
+      draft: true,
+      data: { content: { title: "Übung" } },
+    });
+    expect(completed.content?.slug).toBe("ubung");
+  });
+});
+
+describe("inherited localization across nested groups and named tabs", () => {
+  nestingMatrix.forEach(([label, levels], index) => {
+    const collection = `nested-${index}`;
+
+    it(`${label}: uses locale rules and keeps locales independent`, async () => {
+      const german = await payload.create({
+        collection: collection as never,
+        locale: "de",
+        fallbackLocale: false,
+        data: nestedData(levels, "Übung") as never,
+      });
+      expect(nestedSlug(levels, german)?.slug).toBe("uebung");
+      const english = await payload.update({
+        collection: collection as never,
+        id: german.id,
+        locale: "en",
+        fallbackLocale: false,
+        data: nestedData(levels, "Übung") as never,
+      });
+      expect(nestedSlug(levels, english)?.slug).toBe("ubung");
+    });
+
+    it(`${label}: blocks publishing while another locale holds a placeholder`, async () => {
+      const german = await payload.create({
+        collection: collection as never,
+        locale: "de",
+        draft: true,
+        data: nestedData(levels) as never,
+      });
+      await payload.update({
+        collection: collection as never,
+        id: german.id,
+        locale: "en",
+        fallbackLocale: false,
+        draft: true,
+        data: nestedData(levels, "English title") as never,
+      });
+      const publish = () =>
+        payload.update({
+          collection: collection as never,
+          id: german.id,
+          locale: "en",
+          fallbackLocale: false,
+          data: { _status: "published" } as never,
+        });
+      await expect(publish()).rejects.toMatchObject({
+        data: { errors: [{ message: expect.stringContaining("Complete each draft locale") }] },
+      });
+
+      await payload.update({
+        collection: collection as never,
+        id: german.id,
+        locale: "de",
+        fallbackLocale: false,
+        draft: true,
+        data: nestedData(levels, "Deutscher Titel") as never,
+      });
+      const published = await publish();
+      expect(nestedSlug(levels, published)?.slug).toBe("english-title");
+    });
+  });
+
+  describe("drafts created before inherited localization was recognized", () => {
+    const levels = nestingMatrix[0]?.[1] as Level[];
+    const legacyPlaceholder = () => `__payload-slug-draft__-${crypto.randomUUID()}`;
+
+    // Reproduces the stored shape of those drafts: the hook, not the database, added the suffix.
+    const writeStoredSlug = async (id: number | string, locale: string, value: string) => {
+      const req = await createLocalReq({ locale }, payload);
+      const versions = await payload.db.findVersions({
+        collection: "nested-0" as never,
+        limit: 1,
+        locale,
+        req,
+        sort: "-updatedAt",
+        where: { parent: { equals: id } },
+      });
+      const latest = JSON.parse(JSON.stringify(versions.docs[0]));
+      await payload.db.updateVersion({
+        collection: "nested-0" as never,
+        id: latest.id,
+        locale,
+        req,
+        versionData: {
+          ...latest,
+          version: { ...latest.version, l0: { [locale]: { ...latest.version.l0, slug: value } } },
+        } as never,
+      });
+    };
+
+    const legacyDraft = async (locale: string) => {
+      const draft = await payload.create({
+        collection: "nested-0" as never,
+        locale,
+        draft: true,
+        data: nestedData(levels) as never,
+      });
+      await writeStoredSlug(draft.id, locale, legacyPlaceholder());
+      return draft.id;
+    };
+    const publish = (id: number | string, locale: string, data: Record<string, unknown> = {}) =>
+      payload.update({
+        collection: "nested-0" as never,
+        id,
+        locale,
+        fallbackLocale: false,
+        data: { ...data, _status: "published" } as never,
+      });
+
+    it("replaces an unsuffixed placeholder from a source in Auto mode", async () => {
+      const id = await legacyDraft("en");
+      const published = await publish(id, "en", nestedData(levels, "Real title"));
+      expect(nestedSlug(levels, published)?.slug).toBe("real-title");
+    });
+
+    it("refuses to publish an unsuffixed placeholder as a Manual slug", async () => {
+      const id = await legacyDraft("en");
+      await expect(publish(id, "en", { l0: { slugMode: "manual" } })).rejects.toMatchObject({
+        data: { errors: [{ message: expect.stringContaining("temporary draft slug") }] },
+      });
+    });
+
+    it("blocks publishing a locale while another holds an unsuffixed placeholder", async () => {
+      const id = await legacyDraft("de");
+      await payload.update({
+        collection: "nested-0" as never,
+        id,
+        locale: "en",
+        fallbackLocale: false,
+        draft: true,
+        data: nestedData(levels, "English title") as never,
+      });
+      await expect(publish(id, "en")).rejects.toMatchObject({
+        data: { errors: [{ message: expect.stringContaining("Complete each draft locale") }] },
+      });
+    });
+
+    it("keeps genuine manual slugs that merely resemble placeholders", async () => {
+      const draft = await payload.create({
+        collection: "nested-0" as never,
+        locale: "en",
+        draft: true,
+        data: { l0: { title: "Custom", slugMode: "manual", slug: "draft-custom" } } as never,
+      });
+      const published = await publish(draft.id, "en");
+      expect(nestedSlug(levels, published)?.slug).toBe("draft-custom");
+    });
+  });
+});
+
+describe("publish guard reads", () => {
+  const draftPair = async (collection: string, levels: Level[]) => {
+    const title = `Guard ${crypto.randomUUID()}`;
+    const german = await payload.create({
+      collection: collection as never,
+      locale: "de",
+      draft: true,
+      data: nestedData(levels, `${title} de`) as never,
+    });
+    await payload.update({
+      collection: collection as never,
+      id: german.id,
+      locale: "en",
+      fallbackLocale: false,
+      draft: true,
+      data: nestedData(levels, `${title} en`) as never,
+    });
+    return german.id;
+  };
+  const publishEnglish = (collection: string, id: number | string) =>
+    payload.update({
+      collection: collection as never,
+      id,
+      locale: "en",
+      fallbackLocale: false,
+      data: { _status: "published" } as never,
+    });
+
+  it("reads the stored document once, only when publishing a deep slug", async () => {
+    const id = await draftPair("counted-deep", deepLevels);
+    allLocaleReads.count = 0;
+    await payload.update({
+      collection: "counted-deep" as never,
+      id,
+      locale: "de",
+      fallbackLocale: false,
+      draft: true,
+      data: nestedData(deepLevels, "Unpublished edit") as never,
+    });
+    expect(allLocaleReads.count).toBe(0);
+
+    await publishEnglish("counted-deep", id);
+    expect(allLocaleReads.count).toBe(1);
+  });
+
+  it("uses Payload's native data without an extra read for shallow slugs", async () => {
+    const id = await draftPair("counted-shallow", shallowLevels);
+    allLocaleReads.count = 0;
+    await publishEnglish("counted-shallow", id);
+    expect(allLocaleReads.count).toBe(0);
+  });
+
+  it("fails the save when the required read fails instead of skipping the guard", async () => {
+    const id = await draftPair("counted-deep", deepLevels);
+    allLocaleReads.fail = true;
+    try {
+      await expect(publishEnglish("counted-deep", id)).rejects.toThrow("all-locale read blocked");
+    } finally {
+      allLocaleReads.fail = false;
+    }
+    const stored = await payload.findByID({
+      collection: "counted-deep" as never,
+      id,
+      locale: "en",
+      draft: true,
+      fallbackLocale: false,
+    });
+    expect((stored as { _status?: string })._status).toBe("draft");
   });
 });

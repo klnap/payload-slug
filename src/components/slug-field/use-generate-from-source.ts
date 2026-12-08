@@ -4,11 +4,9 @@ import { toast, useConfig, useDocumentInfo, useForm, useLocale } from "@payloadc
 import { useCallback } from "react";
 
 import { generateSlugFromValue } from "../../fields/generate-slug.js";
-import {
-  type SlugSchemaField,
-  validateSlugSourceLocalization,
-} from "../../fields/validate-slug-source-localization.js";
+import type { SlugSchemaField } from "../../fields/validate-slug-source-localization.js";
 import { SLUGIFY_ENDPOINT_PATH } from "../../server/slugify-endpoint.js";
+import { resolvePreviewContext } from "./resolve-preview-context.js";
 
 type Args = {
   source: string;
@@ -54,7 +52,6 @@ export const useGenerateFromSource = ({
   const { config: payloadConfig, getEntityConfig } = useConfig();
   const { routes, serverURL } = payloadConfig;
   const localizationEnabled = Boolean(payloadConfig.localization);
-  const isSlugLocalized = slugLocalized === true || fieldLocalized === true;
 
   return useCallback(
     async (signal?: AbortSignal): Promise<GenerationResult> => {
@@ -63,11 +60,13 @@ export const useGenerateFromSource = ({
         : globalSlug
           ? getEntityConfig({ globalSlug })
           : null;
-      const configurationError = validateSlugSourceLocalization({
+      const { configurationError, isSlugLocalized } = resolvePreviewContext({
+        entitySlug: collectionSlug ?? globalSlug,
+        fieldLocalized,
         fields: (entityConfig?.fields ?? []) as SlugSchemaField[],
         localizationEnabled,
+        schemaPath,
         slugLocalized,
-        slugPath: schemaPath ?? "",
         source,
       });
       if (configurationError) return { status: "error", reason: "configuration" };
@@ -159,8 +158,8 @@ export const useGenerateFromSource = ({
       id,
       getData,
       getDataByPath,
+      fieldLocalized,
       getEntityConfig,
-      isSlugLocalized,
       localeCode,
       localizationEnabled,
       schemaPath,

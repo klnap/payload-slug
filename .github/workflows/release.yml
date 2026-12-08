@@ -99,10 +99,18 @@ jobs:
           node-version: 24
           package-manager-cache: false
 
-      - name: Use the pinned npm CLI
-        run: |
-          echo "$GITHUB_WORKSPACE/node_modules/.bin" >> "$GITHUB_PATH"
-          test "$(./node_modules/.bin/npm --version)" = "12.2.3"
+      - name: Install the pinned npm CLI outside the project
+        env:
+          RELEASE_NPM_PREFIX: ${{ runner.temp }}/release-npm
+        run: | # zizmor: ignore[adhoc-packages] install the pinned release npm CLI outside the project; lifecycle scripts are disabled
+          npm install --prefix "$RELEASE_NPM_PREFIX" --ignore-scripts --no-audit --no-fund npm@12.2.3
+          echo "$RELEASE_NPM_PREFIX/node_modules/.bin" >> "$GITHUB_PATH"
+          test "$("$RELEASE_NPM_PREFIX/node_modules/.bin/npm" --version)" = "12.2.3"
+
+      - name: Audit the release toolchain
+        run: node scripts/release-toolchain-audit.mjs "$RUNNER_TEMP/release-npm"
+
+      - run: bun audit --audit-level=high
 
       - name: Check release identity before packing
         env:
@@ -244,10 +252,16 @@ jobs:
           node-version: 24
           package-manager-cache: false
 
-      - name: Use the pinned npm CLI
-        run: |
-          echo "$GITHUB_WORKSPACE/node_modules/.bin" >> "$GITHUB_PATH"
-          test "$(./node_modules/.bin/npm --version)" = "12.2.3"
+      - name: Install the pinned npm CLI outside the project
+        env:
+          RELEASE_NPM_PREFIX: ${{ runner.temp }}/release-npm
+        run: | # zizmor: ignore[adhoc-packages] install the pinned release npm CLI outside the project; lifecycle scripts are disabled
+          npm install --prefix "$RELEASE_NPM_PREFIX" --ignore-scripts --no-audit --no-fund npm@12.2.3
+          echo "$RELEASE_NPM_PREFIX/node_modules/.bin" >> "$GITHUB_PATH"
+          test "$("$RELEASE_NPM_PREFIX/node_modules/.bin/npm" --version)" = "12.2.3"
+
+      - name: Audit the release toolchain
+        run: node scripts/release-toolchain-audit.mjs "$RUNNER_TEMP/release-npm"
 
       - uses: changesets/action/publish@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
         id: publish
@@ -287,10 +301,16 @@ jobs:
           node-version: 24
           package-manager-cache: false
 
-      - name: Use the pinned npm CLI
-        run: |
-          echo "$GITHUB_WORKSPACE/node_modules/.bin" >> "$GITHUB_PATH"
-          test "$(./node_modules/.bin/npm --version)" = "12.2.3"
+      - name: Install the pinned npm CLI outside the project
+        env:
+          RELEASE_NPM_PREFIX: ${{ runner.temp }}/release-npm
+        run: | # zizmor: ignore[adhoc-packages] install the pinned release npm CLI outside the project; lifecycle scripts are disabled
+          npm install --prefix "$RELEASE_NPM_PREFIX" --ignore-scripts --no-audit --no-fund npm@12.2.3
+          echo "$RELEASE_NPM_PREFIX/node_modules/.bin" >> "$GITHUB_PATH"
+          test "$("$RELEASE_NPM_PREFIX/node_modules/.bin/npm" --version)" = "12.2.3"
+
+      - name: Audit the release toolchain
+        run: node scripts/release-toolchain-audit.mjs "$RUNNER_TEMP/release-npm"
 
       # Publication can be accepted before npm serves the packument and provenance. The wait never republishes.
       - run: node scripts/await-registry.mjs
@@ -324,10 +344,16 @@ jobs:
           node-version: 24
           package-manager-cache: false
 
-      - name: Use the pinned npm CLI
-        run: |
-          echo "$GITHUB_WORKSPACE/node_modules/.bin" >> "$GITHUB_PATH"
-          test "$(./node_modules/.bin/npm --version)" = "12.2.3"
+      - name: Install the pinned npm CLI outside the project
+        env:
+          RELEASE_NPM_PREFIX: ${{ runner.temp }}/release-npm
+        run: | # zizmor: ignore[adhoc-packages] install the pinned release npm CLI outside the project; lifecycle scripts are disabled
+          npm install --prefix "$RELEASE_NPM_PREFIX" --ignore-scripts --no-audit --no-fund npm@12.2.3
+          echo "$RELEASE_NPM_PREFIX/node_modules/.bin" >> "$GITHUB_PATH"
+          test "$("$RELEASE_NPM_PREFIX/node_modules/.bin/npm" --version)" = "12.2.3"
+
+      - name: Audit the release toolchain
+        run: node scripts/release-toolchain-audit.mjs "$RUNNER_TEMP/release-npm"
 
       - run: node scripts/await-registry.mjs
 

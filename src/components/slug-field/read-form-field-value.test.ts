@@ -13,4 +13,10 @@ describe("readFormFieldValue", () => {
     expect(readFormFieldValue(fields, "meta.title")).toBe("Nested");
     expect(readFormFieldValue(fields, "missing")).toBeUndefined();
   });
+
+  it("reads Payload's flat dotted form-state keys", () => {
+    const fields = { "content.title": { value: "Übung" } };
+
+    expect(readFormFieldValue(fields, "content.title")).toBe("Übung");
+  });
 });

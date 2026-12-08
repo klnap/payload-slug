@@ -3,6 +3,7 @@ import { type Field, ValidationError } from "payload";
 import { slugField } from "../../src/fields/slug-field.js";
 import {
   getConfiguredSlugFields,
+  isSlugEffectivelyLocalized,
   type SlugSchemaField,
   validateSlugSourceLocalization,
 } from "../../src/fields/validate-slug-source-localization.js";
@@ -82,6 +83,23 @@ describe("localized slug source contract", () => {
     ];
 
     expect(validate({ fields, source: "content.title" })).toBeUndefined();
+  });
+
+  it("resolves effective slug localization through groups and named tabs only", () => {
+    const inherited = (container: SlugSchemaField): SlugSchemaField[] => [container];
+    const notLocalized: SlugSchemaField = { ...slug(false), custom: { isPayloadSlugField: true } };
+    const group = (localized: boolean) =>
+      inherited({ name: "c", type: "group", localized, fields: [notLocalized] });
+    const tab = (localized: boolean) =>
+      inherited({ type: "tabs", tabs: [{ name: "c", localized, fields: [notLocalized] }] });
+
+    expect(isSlugEffectivelyLocalized(group(true), "c.slug", false)).toBe(true);
+    expect(isSlugEffectivelyLocalized(tab(true), "c.slug", false)).toBe(true);
+    expect(isSlugEffectivelyLocalized(group(false), "c.slug", false)).toBe(false);
+    expect(isSlugEffectivelyLocalized(tab(false), "c.slug", false)).toBe(false);
+    expect(isSlugEffectivelyLocalized([notLocalized], "slug", false)).toBe(false);
+    expect(isSlugEffectivelyLocalized([notLocalized], "slug", true)).toBe(true);
+    expect(isSlugEffectivelyLocalized(group(false), "missing.slug", false)).toBe(false);
   });
 
   it("rejects a localized slug whose source is not effectively localized", () => {
