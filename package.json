@@ -1,6 +1,6 @@
 {
   "name": "@klnap/payload-slug",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "description": "Localized slug fields for Payload CMS with live preview, nested source paths and automatic or manual editing.",
   "keywords": [
     "payload",
