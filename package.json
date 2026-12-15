@@ -1,15 +1,17 @@
 {
   "name": "@klnap/payload-slug",
   "version": "0.3.3",
-  "description": "A Payload CMS field that generates URL-friendly slugs from top-level or nested source paths and enforces uniqueness, with optional persisted Auto/Manual control.",
+  "description": "Localized slug fields for Payload CMS with live preview, nested source paths and automatic or manual editing.",
   "keywords": [
     "payload",
     "payloadcms",
     "payload-plugin",
     "slug",
     "slugify",
-    "cms",
-    "field"
+    "field",
+    "localization",
+    "custom-fields",
+    "typescript"
   ],
   "homepage": "https://github.com/klnap/payload-slug#readme",
   "bugs": {

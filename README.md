@@ -2,6 +2,8 @@
 
 Slug fields for Payload CMS with live preview, automatic and manual modes, localization, and nested source paths.
 
+**Maintenance status:** Feature development is complete. The API may change before 1.0. Pin an exact version and review changes before upgrading.
+
 ## Features
 
 Per-locale persisted modes, live preview, custom slugification, and stable Auto slugs.
