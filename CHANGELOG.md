@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.4
+
+### Patch Changes
+
+- 5331110: Describe localized editing, preview and nested sources without implying that preview reserves unique values.
+
 ## 0.3.3
 
 ### Patch Changes
